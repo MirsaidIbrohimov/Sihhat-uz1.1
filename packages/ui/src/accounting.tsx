@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Coins, CreditCard, Download, Printer, Wallet } from "lucide-react";
 import { formatMoney, query } from "@sihhat/api-client";
 import { XlsxDownload } from "./report-download";
+import { DatePicker, MonthPicker } from "./date-time";
 import {
   Card,
   date,
@@ -96,11 +97,10 @@ export function AccountantReports() {
           {preset === "MONTH" && (
             <label>
               Hisobot oyi
-              <input
-                aria-label="Hisobot oyi"
-                type="month"
+              <MonthPicker
+                ariaLabel="Hisobot oyi"
                 value={month}
-                onChange={(e) => setMonth(e.target.value)}
+                onChange={setMonth}
               />
             </label>
           )}
@@ -108,20 +108,24 @@ export function AccountantReports() {
             <>
               <label>
                 Davr boshi
-                <input
-                  aria-label="Davr boshi"
-                  type="date"
+                <DatePicker
+                  ariaLabel="Davr boshi"
                   value={from}
-                  onChange={(e) => setFrom(e.target.value)}
+                  rangeFrom={from}
+                  rangeTo={through}
+                  rangeRole="start"
+                  onChange={setFrom}
                 />
               </label>
               <label>
                 Davr oxiri
-                <input
-                  aria-label="Davr oxiri"
-                  type="date"
+                <DatePicker
+                  ariaLabel="Davr oxiri"
                   value={through}
-                  onChange={(e) => setThrough(e.target.value)}
+                  rangeFrom={from}
+                  rangeTo={through}
+                  rangeRole="end"
+                  onChange={setThrough}
                 />
               </label>
             </>

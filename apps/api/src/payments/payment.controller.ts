@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { AuthService } from '../auth/auth.service';
 import { CurrentActor,Public,Roles } from '../auth/guard';
 import type { Actor } from '../auth/permissions';
+import { fail } from '../common/errors';
 import { PaymentService } from './payment.service';
 import { TezcheckService } from './tezcheck.service';
 import type { Request } from 'express';
@@ -20,8 +21,11 @@ export class PaymentController{
         const actor = await this.auth.authenticate(authHeader.slice(7).trim(), 'MOBILE');
         if (actor?.kind === 'CUSTOMER') actorId = actor.id;
       } catch {
-        // Proceed with guest phone lookup/creation if token is absent or expired
+        // Handled below via explicit UNAUTHENTICATED check
       }
+    }
+    if (!actorId) {
+      fail('UNAUTHENTICATED', 'Bron qilish uchun avval email orqali hisobingizga kiring.', 401);
     }
     return this.tez.quickCheckout(b, actorId);
   }

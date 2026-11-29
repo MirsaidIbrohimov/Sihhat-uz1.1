@@ -1092,13 +1092,9 @@
   color: var(--muted);
 }
 
-.modern-date-input input {
-  background: var(--glass-strong, var(--surface));
-  border: 1px solid var(--glass-border, var(--line));
-  border-radius: 12px;
-  padding: 8px 12px;
-  color: var(--ink);
-  font-size: 13px;
+.modern-date-input .sihhat-date-picker {
+  width: 100%;
+  min-width: 156px;
 }
 
 .date-chips {

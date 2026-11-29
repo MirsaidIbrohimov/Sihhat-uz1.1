@@ -37,7 +37,10 @@ export class AuthController {
   }
   @Public() @Post('refresh')
   async refresh(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    if (req.cookies?.sihhat_refresh) {
+    const hasBodyRefreshToken = Boolean(
+      body && typeof body === 'object' && typeof (body as Record<string, unknown>).refresh_token === 'string',
+    );
+    if (!hasBodyRefreshToken && req.cookies?.sihhat_refresh) {
       const meta = extractRequestMeta(req, 'WEB');
       return this.web(res, await this.auth.refresh(req.cookies.sihhat_refresh, 'WEB', req.header('X-CSRF-Token'), req.header('Origin'), meta));
     }
@@ -53,8 +56,11 @@ export class AuthController {
   }
   @Post('logout') @AccountantAccess()
   async logout(@CurrentActor() actor: Actor, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    if (!this.auth.config.PUBLIC_DEMO_ENABLED) for (const name of ['sihhat_access', 'sihhat_refresh', 'sihhat_csrf']) res.clearCookie(name, { path: '/' });
-    const channel = req.headers.authorization?.startsWith('Bearer ') ? 'MOBILE' : 'WEB';
+    const isBearer = Boolean(req.headers.authorization?.startsWith('Bearer '));
+    if (!isBearer && !this.auth.config.PUBLIC_DEMO_ENABLED) {
+      for (const name of ['sihhat_access', 'sihhat_refresh', 'sihhat_csrf']) res.clearCookie(name, { path: '/' });
+    }
+    const channel = isBearer ? 'MOBILE' : 'WEB';
     const meta = extractRequestMeta(req, channel);
     return this.auth.logout(actor, body, meta);
   }

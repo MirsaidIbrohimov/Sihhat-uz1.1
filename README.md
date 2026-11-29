@@ -3,12 +3,12 @@
 **O‘zbekiston sanatoriylarini onlayn tanlash, taqqoslash va rasmiy narxlarda bron qilish platformasi** — NestJS/PostgreSQL backend, `sihhat.uz` B2C portali, Superadmin boshqaruv paneli, Hamkorlar (Direktor / Resepsion / Hisobchi) CRM paneli, xodimlar Telegram boti hamda Flutter Android ilovasi (`v0.2.10+13`) + iOS PWA.
 
 - **Kanonik repozitoriya:** [MirsaidIbrohimov/Sihhat-uz1.1](https://github.com/MirsaidIbrohimov/Sihhat-uz1.1)
-- **Oxirgi yangilanish:** **2026-11-28**
+- **Oxirgi yangilanish:** **2026-11-29**
 - **Asosiy manzillar:** [sihhat.uz](https://sihhat.uz) · [Superadmin](https://sihhat.uz/superadmin) · [Hamkorlar paneli](https://sihhat.uz/hamkorlar) · API: `https://sihhat.uz/api`
 - **Git tartibi:** Barcha o‘zgarishlar lokal saqlanadi; GitHubga faqat foydalanuvchining aniq topshirig‘i bilan yuklanadi.
 
 **Mundarija:**
-[Eng so‘nggi yangilanishlar](#eng-songgi-yangilanishlar-2026-11-21--2026-11-28) ·
+[Eng so‘nggi yangilanishlar](#eng-songgi-yangilanishlar-2026-11-21--2026-11-29) ·
 [Joriy holat](#joriy-holat) ·
 [Dizayn galereyalari](#dizayn-galereyalari-va-prototiplar) ·
 [Kod tuzilishi](#kod-tuzilishi) ·
@@ -21,7 +21,11 @@
 
 ---
 
-## Eng so‘nggi yangilanishlar (2026-11-21 — 2026-11-28)
+## Eng so‘nggi yangilanishlar (2026-11-21 — 2026-11-29)
+
+### 2026-11-29 — Web panellarda maxsus o‘zbekcha sana va davr tanlagich (`DatePicker` / `MonthPicker`)
+- **Zamonaviy T6/Y6 Aurora sana tanlagich (`packages/ui/src/date-time.tsx`, `date-calendar.ts`, `styles.css`):** Superadmin va Hamkorlar panellaridagi brauzer defolt `<input type="date">` / `<input type="month">` oynalari to‘liq o‘zbekcha, dushanbadan boshlanuvchi (`Du..Ya`), oy/yil tezkor almashtirgichli, `Asia/Tashkent` «Bugun» ko‘rsatkichli va davr oralig‘ini uzluksiz lenta bilan ajratuvchi maxsus kalendar oynasiga almashtirildi.
+- **Boshqaruv paneli sana filtri (`packages/ui/src/governance.tsx`):** `Platforma ko‘rsatkichlari` / `Umumiy ko‘rinish` yuqorisidagi sana qatori takroriy ikonalarsiz yagona Aurora kapsulaga (`01.11.2026 — 01.12.2026 | Yashash davri`) va 1-klik tezkor davr tugmalariga (`Bugun`, `7 kun`, `30 kun`, `Bu oy`, `O‘tgan oy`) o‘tkazildi; hisobchi hisobotlari, ro‘yxat filtrlari, bandlik kalendari, bugungi ishlar va modal formalar ham yagona `DatePicker` / `MonthPicker` ga ulandi.
 
 ### 2026-11-28 — Sanatoriyani 2 usulda tasdiqlab o‘chirish, bronlardagi namunalarni tozalash va yuqori sozlamalar tugmasi
 - **Sanatoriyani xavfsiz o‘chirish (`Sanatoriyalar` bo‘limi):** Superadmin panelidagi `Sanatoriyalar` ro‘yxati va profil ko‘rinishiga **«O‘chirish»** tugmasi hamda `DeleteSanatoriumModal` oynasi qo‘shildi (`POST /superadmin/sanatoriums/:id/delete-code`, `POST /superadmin/sanatoriums/:id/delete`, `DELETE /superadmin/sanatoriums/:id`). O‘chirish faqat Superadmin **joriy paroli** yoki **admin emailiga yuboriladigan 6 xonali tasdiqlash kodi** orqali bajariladi va barcha bog‘langan yozuvlar FK-xavfsiz tartibda tozalanib, `sanatorium.deleted` auditi muhrlanadi.

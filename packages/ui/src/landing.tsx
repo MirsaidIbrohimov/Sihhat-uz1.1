@@ -30,6 +30,7 @@ import {
   HelpCircle,
   Info,
   Loader2,
+  Mail,
   MapPin,
   MessageSquare,
   Moon,
@@ -51,6 +52,17 @@ import {
 } from "lucide-react";
 import "./landing.css";
 import {
+  type CustomerAuthState,
+  loadCustomerSession,
+  requestCustomerEmailOtp,
+  subscribeCustomerSession,
+  verifyCustomerEmailOtp,
+} from "./customer-api";
+import {
+  CustomerWebApp,
+  type PendingBookingIntent,
+} from "./customer-web-app";
+import {
   PARTNER_TERMS_SECTIONS,
   PARTNER_TERMS_VERSION,
 } from "./partner-terms";
@@ -65,9 +77,16 @@ export type RatePlanItem = {
   id: string;
   name: string;
   baseAmount: string;
+  roomTypeId?: string;
+  mode?: string;
   minNights?: number;
+  maxNights?: number;
+  policyId?: string;
   policy?: {
+    id?: string;
     name: string;
+    kind?: string;
+    cutoffHours?: number;
   };
 };
 
@@ -640,6 +659,34 @@ export function LandingPage({
   const [detailsCalcRateId, setDetailsCalcRateId] = useState<string>("");
   const [navDropdownOpen, setNavDropdownOpen] = useState(false);
 
+  // Customer Web Account (Email OTP) state
+  const [customerSession, setCustomerSession] = useState<CustomerAuthState | null>(null);
+  const [pendingBookingIntent, setPendingBookingIntent] =
+    useState<PendingBookingIntent | null>(null);
+  const [loginStep, setLoginStep] = useState<"choose" | "email" | "otp">("choose");
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpDemoCode, setOtpDemoCode] = useState<string | null>(null);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpError, setOtpError] = useState("");
+
+  useEffect(() => {
+    setCustomerSession(loadCustomerSession());
+    return subscribeCustomerSession((next) => {
+      setCustomerSession(next);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = window.setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [otpCooldown]);
+
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1063,11 +1110,81 @@ export function LandingPage({
     }
   }, [sanatoriums, openDetails]);
 
+  const openLoginMenu = useCallback(() => {
+    setPendingBookingIntent(null);
+    setLoginStep("choose");
+    setOtpError("");
+    setOtpCode("");
+    setActiveModal("login");
+  }, []);
+
+  async function handleRequestEmailOtp(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    const clean = otpEmail.trim().toLowerCase();
+    if (!/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(clean)) {
+      setOtpError("To‘g‘ri elektron pochta manzilini kiriting (masalan: foydalanuvchi@mail.uz).");
+      return;
+    }
+    setOtpBusy(true);
+    setOtpError("");
+    try {
+      const challenge = await requestCustomerEmailOtp(clean);
+      setOtpChallengeId(challenge.challenge_id);
+      setOtpCooldown(Number(challenge.resend_after) || 60);
+      setOtpCode("");
+      setOtpDemoCode(
+        typeof challenge.demo_code === "string" && /^\d{6}$/.test(challenge.demo_code)
+          ? challenge.demo_code
+          : null,
+      );
+      setLoginStep("otp");
+    } catch (err: any) {
+      setOtpError(err?.message || "Emailga tasdiqlash kodini yuborishda xatolik yuz berdi.");
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
+  async function handleVerifyEmailOtp(e?: React.FormEvent, explicitCode?: string) {
+    if (e) e.preventDefault();
+    const codeToVerify = (explicitCode ?? otpCode).trim();
+    if (!otpChallengeId) {
+      setLoginStep("email");
+      return;
+    }
+    if (!/^\d{6}$/.test(codeToVerify)) {
+      setOtpError("Emailga yuborilgan 6 xonali kodni kiriting.");
+      return;
+    }
+    setOtpBusy(true);
+    setOtpError("");
+    try {
+      const verified = await verifyCustomerEmailOtp(otpChallengeId, codeToVerify);
+      setActiveModal(null);
+      setOtpChallengeId(null);
+      setOtpCode("");
+      setOtpDemoCode(null);
+      setCustomerSession(verified);
+    } catch (err: any) {
+      setOtpError(err?.message || "Kod xato yoki muddati tugagan.");
+    } finally {
+      setOtpBusy(false);
+    }
+  }
+
   function openCheckout(
     item: SanatoriumCardData,
     ratePlan?: RatePlanItem,
     initialNights?: number,
   ) {
+    if (!customerSession) {
+      setPendingBookingIntent({ item, ratePlan, nights: initialNights });
+      setLoginStep("email");
+      setOtpError("");
+      setOtpCode("");
+      setActiveModal("login");
+      return;
+    }
     setActiveModal({ type: "checkout", item, ratePlan });
     setCheckoutError("");
     setCheckoutSuccessUrl("");
@@ -1379,6 +1496,27 @@ export function LandingPage({
   const anyLoading =
     isCatalogLoading || detailsLoading || checkoutLoading || bookingLookupLoading;
 
+  if (customerSession) {
+    return (
+      <CustomerWebApp
+        session={customerSession}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        sanatoriums={sanatoriums.length > 0 ? sanatoriums : FALLBACK_SANATORIUMS}
+        isCatalogLoading={isCatalogLoading}
+        onReloadCatalog={() => loadCatalog(false)}
+        initialAds={ads}
+        initialBookingTarget={pendingBookingIntent}
+        onClearInitialBookingTarget={() => setPendingBookingIntent(null)}
+        onLogout={() => {
+          setCustomerSession(null);
+          setActiveModal(null);
+          showToast("Hisobdan muvaffaqiyatli chiqdingiz");
+        }}
+      />
+    );
+  }
+
   return (
     <div className="landing-page" data-landing-theme={theme}>
       {/* ========================================================
@@ -1559,7 +1697,7 @@ export function LandingPage({
 
               <button
                 type="button"
-                onClick={() => setActiveModal("login")}
+                onClick={openLoginMenu}
                 className="l-btn-ghost l-btn-desktop-only"
               >
                 <User size={15} />
@@ -1568,10 +1706,10 @@ export function LandingPage({
 
               <button
                 type="button"
-                onClick={() => setActiveModal("login")}
+                onClick={openLoginMenu}
                 className="l-theme-btn l-mobile-only"
-                title="Panelga kirish"
-                aria-label="Tizimga kirish"
+                title="Tizimga kirish"
+                aria-label="Kirish"
               >
                 <User size={17} />
               </button>
@@ -3329,7 +3467,7 @@ export function LandingPage({
                               openCheckout(activeModal.item, rp, detailsCalcNights);
                             }}
                           >
-                            To‘lash
+                            Bron qilish
                           </button>
                         </div>
                       ))}
@@ -3362,7 +3500,7 @@ export function LandingPage({
                           openCheckout(activeModal.item, undefined, detailsCalcNights)
                         }
                       >
-                        To‘lash
+                        Bron qilish
                       </button>
                     </div>
                   )}
@@ -3569,8 +3707,8 @@ export function LandingPage({
                   className="l-btn-neon"
                   style={{ padding: "0.72rem 1.5rem", fontSize: "0.94rem" }}
                 >
-                  <CreditCard size={18} />
-                  <span>TezCheck orqali to‘lash ({detailsCalcNights} kun)</span>
+                  <Calendar size={18} />
+                  <span>Bron qilish ({detailsCalcNights} kun)</span>
                 </button>
               </div>
             </div>
@@ -4865,74 +5003,453 @@ export function LandingPage({
         </div>
       )}
 
-      {/* 9.6 KIRISH MODAL */}
+      {/* 9.6 KIRISH MODAL (Foydalanuvchi Email OTP + Boshqaruv panellari) */}
       {activeModal === "login" && (
         <div
           className="l-modal-backdrop"
-          onClick={() => setActiveModal(null)}
+          onClick={() => !otpBusy && setActiveModal(null)}
         >
           <div
             className="l-modal-card"
-            style={{ maxWidth: 440 }}
+            style={{ maxWidth: 460 }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="l-modal-header">
-              <h3 className="l-modal-title">Tizimga kirish</h3>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {loginStep !== "choose" && (
+                  <button
+                    type="button"
+                    className="l-modal-close"
+                    aria-label="Orqaga"
+                    disabled={otpBusy}
+                    onClick={() => {
+                      setOtpError("");
+                      setLoginStep(loginStep === "otp" ? "email" : "choose");
+                    }}
+                  >
+                    <ChevronLeft size={19} />
+                  </button>
+                )}
+                <h3 className="l-modal-title">
+                  {loginStep === "choose"
+                    ? "Tizimga kirish"
+                    : loginStep === "email"
+                      ? "Foydalanuvchi kirishi"
+                      : "Emailni tasdiqlash"}
+                </h3>
+              </div>
               <button
                 type="button"
                 className="l-modal-close"
                 aria-label="Yopish"
-                onClick={() => setActiveModal(null)}
+                onClick={() => !otpBusy && setActiveModal(null)}
               >
                 <X size={20} />
               </button>
             </div>
-            <div
-              className="l-modal-body"
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
-            >
-              <p
-                style={{
-                  margin: 0,
-                  color: "var(--l-muted)",
-                  fontSize: "0.9rem",
-                }}
+
+            {loginStep === "choose" && (
+              <div
+                className="l-modal-body"
+                style={{ display: "flex", flexDirection: "column", gap: 12 }}
               >
-                Qaysi boshqaruv paneliga kirishni xohlaysiz?
-              </p>
-              <a
-                href="/superadmin"
-                className="l-btn-neon"
-                style={{ padding: "0.85rem 1.25rem", fontSize: "0.95rem" }}
+                <p
+                  style={{
+                    margin: 0,
+                    color: "var(--l-muted)",
+                    fontSize: "0.9rem",
+                  }}
+                >
+                  Kim sifatida tizimga kirishni xohlaysiz?
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpError("");
+                    setLoginStep("email");
+                  }}
+                  className="l-btn-neon"
+                  style={{
+                    padding: "0.95rem 1.25rem",
+                    fontSize: "0.98rem",
+                    justifyContent: "space-between",
+                    width: "100%",
+                  }}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                    <User size={19} />
+                    <span style={{ textAlign: "left", lineHeight: 1.25 }}>
+                      <strong style={{ display: "block", fontSize: "1rem" }}>
+                        Foydalanuvchi
+                      </strong>
+                      <span style={{ fontSize: "0.76rem", opacity: 0.9, fontWeight: 600 }}>
+                        Email orqali kirish va sanatoriya bron qilish
+                      </span>
+                    </span>
+                  </span>
+                  <ArrowRight size={17} />
+                </button>
+
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    margin: "4px 0 2px",
+                    fontSize: "0.75rem",
+                    color: "var(--l-muted)",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    fontWeight: 700,
+                  }}
+                >
+                  <span style={{ flex: 1, height: 1, background: "var(--l-border)" }} />
+                  <span>Boshqaruv panellari</span>
+                  <span style={{ flex: 1, height: 1, background: "var(--l-border)" }} />
+                </div>
+
+                <a
+                  href="/hamkorlar"
+                  className="l-btn-ghost"
+                  style={{
+                    padding: "0.8rem 1.2rem",
+                    justifyContent: "space-between",
+                    fontSize: "0.92rem",
+                  }}
+                >
+                  <span>Hamkorlar paneli (Direktor & Resepshn)</span>
+                  <ArrowRight size={16} />
+                </a>
+
+                <a
+                  href="/superadmin"
+                  className="l-btn-ghost"
+                  style={{
+                    padding: "0.8rem 1.2rem",
+                    justifyContent: "space-between",
+                    fontSize: "0.92rem",
+                  }}
+                >
+                  <span>Superadmin paneli (Platforma)</span>
+                  <ArrowRight size={16} />
+                </a>
+
+                <button
+                  type="button"
+                  className="l-btn-ghost"
+                  onClick={() => setActiveModal("hamkor")}
+                  style={{
+                    padding: "0.72rem 1.2rem",
+                    justifyContent: "center",
+                    fontSize: "0.86rem",
+                  }}
+                >
+                  <span>Hamkor shartlari bilan tanishish</span>
+                </button>
+              </div>
+            )}
+
+            {loginStep === "email" && (
+              <form
+                onSubmit={handleRequestEmailOtp}
+                className="l-modal-body"
+                style={{ display: "flex", flexDirection: "column", gap: 14 }}
               >
-                <span>Superadmin paneli (Platforma)</span>
-                <ArrowRight size={16} />
-              </a>
-              <a
-                href="/hamkorlar"
-                className="l-btn-ghost"
-                style={{
-                  padding: "0.85rem 1.25rem",
-                  justifyContent: "center",
-                  fontSize: "0.95rem",
-                }}
+                {pendingBookingIntent && (
+                  <div
+                    style={{
+                      padding: "10px 14px",
+                      borderRadius: 14,
+                      background: "var(--l-accent-soft)",
+                      border: "1px solid var(--l-border-bright)",
+                      fontSize: "0.84rem",
+                      color: "var(--l-ink)",
+                    }}
+                  >
+                    🏨 <strong>«{pendingBookingIntent.item.name}»</strong> ni bron qilish uchun email orqali shaxsiy hisobingizga kiring.
+                  </div>
+                )}
+
+                <div style={{ textAlign: "center", padding: "4px 0" }}>
+                  <div
+                    className="l-neon-ring"
+                    style={{ width: 64, height: 64, margin: "0 auto 10px" }}
+                  >
+                    <div
+                      className="l-neon-ring-inner"
+                      style={{ width: 56, height: 56, padding: 6 }}
+                    >
+                      <img
+                        src="/branding/sihhat-logo.png"
+                        alt="Sihhat.uz"
+                        onError={safeLogoFallback}
+                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                      />
+                    </div>
+                  </div>
+                  <h4 style={{ margin: "0 0 4px", fontSize: "1.18rem" }}>
+                    Xush kelibsiz!
+                  </h4>
+                  <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--l-muted)", lineHeight: 1.5 }}>
+                    Elektron pochtangizni kiriting. Pochtangizga yuboriladigan 6 xonali kod bilan hisobingiz avtomatik yaratiladi va bron qila olasiz.
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="sihhat-customer-email"
+                    style={{
+                      display: "block",
+                      fontSize: "0.84rem",
+                      fontWeight: 700,
+                      marginBottom: 6,
+                    }}
+                  >
+                    Elektron pochta (Email) *
+                  </label>
+                  <div style={{ position: "relative" }}>
+                    <Mail
+                      size={17}
+                      style={{
+                        position: "absolute",
+                        left: 14,
+                        top: "50%",
+                        transform: "translateY(-50%)",
+                        color: "var(--l-neon)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <input
+                      id="sihhat-customer-email"
+                      type="email"
+                      required
+                      autoFocus
+                      autoComplete="email"
+                      className="l-input"
+                      style={{ paddingLeft: 40 }}
+                      value={otpEmail}
+                      onChange={(e) => {
+                        setOtpEmail(e.target.value);
+                        if (otpError) setOtpError("");
+                      }}
+                      placeholder="foydalanuvchi@mail.uz"
+                    />
+                  </div>
+                </div>
+
+                {otpError && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: 12,
+                      background: "rgba(239, 68, 68, 0.14)",
+                      border: "1px solid rgba(239, 68, 68, 0.45)",
+                      color: "#fca5a5",
+                      fontSize: "0.84rem",
+                    }}
+                  >
+                    {otpError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={otpBusy}
+                  className="l-btn-neon"
+                  style={{ padding: "0.88rem 1.3rem", fontSize: "0.95rem" }}
+                >
+                  {otpBusy ? (
+                    <>
+                      <Loader2 size={18} className="l-spin" />
+                      <span>Kod yuborilmoqda…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Tasdiqlash kodini yuborish</span>
+                      <ArrowRight size={17} />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {loginStep === "otp" && (
+              <form
+                onSubmit={handleVerifyEmailOtp}
+                className="l-modal-body"
+                style={{ display: "flex", flexDirection: "column", gap: 14 }}
               >
-                <span>Hamkorlar paneli (Direktor & Resepshn)</span>
-                <ArrowRight size={16} />
-              </a>
-              <button
-                type="button"
-                className="l-btn-ghost"
-                onClick={() => setActiveModal("hamkor")}
-                style={{
-                  padding: "0.75rem 1.25rem",
-                  justifyContent: "center",
-                  fontSize: "0.9rem",
-                }}
-              >
-                <span>Hamkor shartlari bilan tanishish</span>
-              </button>
-            </div>
+                <div style={{ textAlign: "center" }}>
+                  <div
+                    className="l-glyph-tile solid"
+                    style={{ width: 56, height: 56, margin: "0 auto 10px", borderRadius: 18 }}
+                  >
+                    <Mail size={26} />
+                  </div>
+                  <h4 style={{ margin: "0 0 4px", fontSize: "1.18rem" }}>
+                    Tasdiqlash kodi yuborildi
+                  </h4>
+                  <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--l-muted)" }}>
+                    6 xonali kod quyidagi elektron pochtaga yuborildi:
+                  </p>
+                  <strong
+                    style={{
+                      display: "block",
+                      marginTop: 4,
+                      fontSize: "0.95rem",
+                      color: "var(--l-sky)",
+                    }}
+                  >
+                    {otpEmail.trim().toLowerCase()}
+                  </strong>
+                </div>
+
+                {otpDemoCode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpCode(otpDemoCode);
+                      handleVerifyEmailOtp(undefined, otpDemoCode);
+                    }}
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: 12,
+                      background: "var(--l-mint-soft)",
+                      border: "1px dashed var(--l-mint)",
+                      color: "var(--l-mint)",
+                      fontSize: "0.82rem",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    🧪 Lokal muhit kodi: {otpDemoCode} (bosib to‘ldiring)
+                  </button>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="sihhat-customer-otp"
+                    style={{
+                      display: "block",
+                      fontSize: "0.84rem",
+                      fontWeight: 700,
+                      marginBottom: 6,
+                      textAlign: "center",
+                    }}
+                  >
+                    6 xonali kodni kiriting
+                  </label>
+                  <input
+                    id="sihhat-customer-otp"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    required
+                    autoFocus
+                    autoComplete="one-time-code"
+                    className="l-input cw-otp-input"
+                    value={otpCode}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setOtpCode(digits);
+                      if (otpError) setOtpError("");
+                      if (digits.length === 6 && !otpBusy) {
+                        handleVerifyEmailOtp(undefined, digits);
+                      }
+                    }}
+                    placeholder="000000"
+                  />
+                </div>
+
+                {otpError && (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: 12,
+                      background: "rgba(239, 68, 68, 0.14)",
+                      border: "1px solid rgba(239, 68, 68, 0.45)",
+                      color: "#fca5a5",
+                      fontSize: "0.84rem",
+                    }}
+                  >
+                    {otpError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={otpBusy || otpCode.length !== 6}
+                  className="l-btn-neon"
+                  style={{ padding: "0.88rem 1.3rem", fontSize: "0.95rem" }}
+                >
+                  {otpBusy ? (
+                    <>
+                      <Loader2 size={18} className="l-spin" />
+                      <span>Tasdiqlanmoqda…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={18} />
+                      <span>Tasdiqlash va hisobga kirish</span>
+                    </>
+                  )}
+                </button>
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                    fontSize: "0.82rem",
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={otpBusy || otpCooldown > 0}
+                    onClick={() => handleRequestEmailOtp()}
+                    style={{
+                      background: "none",
+                      border: 0,
+                      padding: 0,
+                      color: otpCooldown > 0 ? "var(--l-muted)" : "var(--l-neon)",
+                      fontWeight: 700,
+                      cursor: otpCooldown > 0 ? "default" : "pointer",
+                      font: "inherit",
+                    }}
+                  >
+                    {otpCooldown > 0
+                      ? `Kodni qayta yuborish (${otpCooldown} s)`
+                      : "Kodni qayta yuborish"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={otpBusy}
+                    onClick={() => {
+                      setOtpError("");
+                      setLoginStep("email");
+                    }}
+                    style={{
+                      background: "none",
+                      border: 0,
+                      padding: 0,
+                      color: "var(--l-muted)",
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                      font: "inherit",
+                    }}
+                  >
+                    Emailni o‘zgartirish
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

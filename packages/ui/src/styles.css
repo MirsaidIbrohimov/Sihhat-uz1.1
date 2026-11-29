@@ -1494,9 +1494,10 @@ td strong {
   gap: 10px;
   align-items: center;
 }
-.date-time-picker > input {
+.date-time-picker > input,
+.date-time-picker > .sihhat-date-picker {
   flex: 1;
-  min-width: 160px;
+  min-width: 164px;
 }
 .date-time-picker .time-picker {
   flex: 1;
@@ -4494,6 +4495,772 @@ tbody tr:hover {
   border-radius: 14px;
 }
 
+/* ============================================================================
+   CUSTOM UZBEK DATE / RANGE / MONTH PICKER — T6 AURORA DESIGN SYSTEM
+   ============================================================================ */
+@keyframes sihhat-cal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.date-filter.date-filter-pro {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(99, 102, 241, 0.18);
+  box-shadow:
+    0 4px 18px rgba(15, 23, 42, 0.055),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.date-filter.date-filter-pro:hover {
+  border-color: rgba(79, 70, 229, 0.34);
+  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.1);
+}
+:root[data-theme="dark"] .date-filter.date-filter-pro {
+  background: rgba(20, 29, 56, 0.92);
+  border-color: rgba(129, 140, 248, 0.28);
+  box-shadow:
+    0 8px 26px rgba(3, 6, 18, 0.46),
+    inset 0 1px 0 rgba(125, 211, 252, 0.12);
+}
+:root[data-theme="dark"] .date-filter.date-filter-pro:hover {
+  border-color: rgba(125, 211, 252, 0.46);
+  box-shadow: 0 10px 30px rgba(3, 6, 18, 0.54), 0 0 20px rgba(99, 102, 241, 0.18);
+}
+
+.date-filter-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.date-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: linear-gradient(
+    135deg,
+    rgba(79, 70, 229, 0.12) 0%,
+    rgba(14, 165, 233, 0.14) 100%
+  );
+  color: #4f46e5;
+  flex-shrink: 0;
+}
+:root[data-theme="dark"] .date-filter-badge {
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.28) 0%,
+    rgba(14, 165, 233, 0.22) 100%
+  );
+  color: #7dd3fc;
+}
+.date-filter-sep {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.65;
+  padding: 0 1px;
+  user-select: none;
+}
+.date-filter-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.date-filter-basis {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.date-filter.date-filter-pro .date-filter-basis select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 30px 6px 12px;
+  min-height: 32px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
+}
+.date-filter.date-filter-pro .date-filter-basis select:hover {
+  background: rgba(79, 70, 229, 0.08);
+  color: var(--green);
+}
+:root[data-theme="dark"] .date-filter.date-filter-pro .date-filter-basis select:hover {
+  background: rgba(99, 102, 241, 0.2);
+  color: #93c5fd;
+}
+.date-filter.date-filter-pro .date-filter-basis select option {
+  background: var(--surface);
+  color: var(--ink);
+}
+.date-filter-basis-icon {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+  color: var(--muted);
+}
+
+/* Custom DatePicker & MonthPicker Control */
+.sihhat-date-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--glass-border, var(--line));
+  color: var(--ink);
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    color 0.16s ease;
+}
+.field > .sihhat-date-picker,
+.accountant-report .date-filter label > .sihhat-date-picker {
+  width: 100%;
+}
+.sihhat-date-picker:hover:not(.is-disabled) {
+  border-color: var(--border-bright);
+  background: var(--glass-strong, var(--surface));
+}
+.sihhat-date-picker:focus-within,
+.sihhat-date-picker.is-open {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+.sihhat-date-picker.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sihhat-date-picker > input.sihhat-date-native-input {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  background: transparent !important;
+  color: transparent !important;
+  caret-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  cursor: pointer;
+  z-index: 1;
+}
+.sihhat-date-picker > input.sihhat-date-native-input::placeholder {
+  color: transparent !important;
+}
+.sihhat-date-picker > input.sihhat-date-native-input::selection {
+  background: transparent;
+  color: transparent;
+}
+.sihhat-date-picker.is-disabled > input.sihhat-date-native-input {
+  cursor: not-allowed;
+}
+
+.sihhat-date-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+.sihhat-date-picker.is-empty .sihhat-date-text {
+  color: var(--muted);
+  font-weight: 500;
+}
+.sihhat-date-icon {
+  color: var(--green);
+  flex-shrink: 0;
+  opacity: 0.88;
+}
+
+/* Compact variant (e.g. 14-day room calendar toolbar) */
+.sihhat-date-picker.variant-compact {
+  border-radius: 10px;
+}
+.sihhat-date-picker.variant-compact .sihhat-date-face {
+  min-height: 34px;
+  padding: 6px 11px;
+  font-size: 13px;
+  gap: 7px;
+}
+
+/* Pill variant (inside Dashboard .date-filter-pro capsule) */
+.sihhat-date-picker.variant-pill {
+  background: transparent;
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  box-shadow: none;
+}
+.sihhat-date-picker.variant-pill .sihhat-date-face {
+  min-height: 32px;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.sihhat-date-picker.variant-pill:hover:not(.is-disabled) {
+  background: rgba(79, 70, 229, 0.08);
+  border-color: transparent;
+  color: #4338ca;
+}
+:root[data-theme="dark"] .sihhat-date-picker.variant-pill:hover:not(.is-disabled) {
+  background: rgba(99, 102, 241, 0.22);
+  color: #93c5fd;
+}
+.sihhat-date-picker.variant-pill:focus-within,
+.sihhat-date-picker.variant-pill.is-open {
+  background: linear-gradient(
+    135deg,
+    rgba(79, 70, 229, 0.14) 0%,
+    rgba(14, 165, 233, 0.14) 100%
+  );
+  border-color: rgba(79, 70, 229, 0.28);
+  color: #4338ca;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16);
+}
+:root[data-theme="dark"] .sihhat-date-picker.variant-pill:focus-within,
+:root[data-theme="dark"] .sihhat-date-picker.variant-pill.is-open {
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.3) 0%,
+    rgba(14, 165, 233, 0.24) 100%
+  );
+  border-color: rgba(125, 211, 252, 0.42);
+  color: #bae6fd;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+/* Floating Custom Calendar Popover */
+.sihhat-cal-popover {
+  position: fixed;
+  z-index: 2200;
+  padding: 14px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(99, 102, 241, 0.22);
+  box-shadow:
+    0 24px 58px rgba(15, 23, 42, 0.16),
+    0 6px 20px rgba(79, 70, 229, 0.1);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  color: var(--ink);
+  animation: sihhat-cal-enter 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+.sihhat-cal-popover::before {
+  content: "";
+  position: absolute;
+  inset: 0 24px auto 24px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(79, 70, 229, 0.45),
+    rgba(14, 165, 233, 0.42),
+    transparent
+  );
+  pointer-events: none;
+}
+:root[data-theme="dark"] .sihhat-cal-popover {
+  background: rgba(17, 25, 50, 0.98);
+  border-color: rgba(125, 211, 252, 0.32);
+  box-shadow:
+    0 26px 64px rgba(2, 6, 20, 0.72),
+    0 0 34px rgba(79, 70, 229, 0.22);
+}
+
+.sihhat-cal-context {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.sihhat-cal-range-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.sihhat-cal-range-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid transparent;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.sihhat-cal-range-chip small {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.sihhat-cal-range-chip strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sihhat-cal-range-chip.active {
+  background: var(--green-light);
+  border-color: var(--border-bright);
+}
+.sihhat-cal-range-chip.active small,
+.sihhat-cal-range-chip.active strong {
+  color: var(--green);
+}
+.sihhat-cal-range-arrow {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.sihhat-cal-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sihhat-cal-preset {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--muted);
+  border-radius: var(--radius-pill);
+  padding: 4px 8.5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.sihhat-cal-preset:hover {
+  border-color: var(--border-bright);
+  background: var(--green-light);
+  color: var(--green);
+}
+.sihhat-cal-preset.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #0284c7 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.28);
+}
+
+.sihhat-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sihhat-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+.sihhat-cal-nav:hover {
+  background: var(--green-light);
+  border-color: var(--border-bright);
+  color: var(--green);
+}
+.sihhat-cal-nav:active {
+  transform: scale(0.95);
+}
+
+.sihhat-cal-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-family: "Manrope", "DM Sans", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.sihhat-cal-title-btn:hover,
+.sihhat-cal-title-btn.active {
+  background: var(--green-light);
+  border-color: var(--border-bright);
+  color: var(--green);
+}
+.sihhat-cal-title-btn svg {
+  transition: transform 0.18s ease;
+}
+.sihhat-cal-title-btn svg.rotated {
+  transform: rotate(180deg);
+}
+.sihhat-cal-year-label {
+  font-family: "Manrope", "DM Sans", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.sihhat-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: 4px;
+  text-align: center;
+}
+.sihhat-cal-weekdays span {
+  padding: 4px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.sihhat-cal-weekdays span.is-weekend {
+  color: #6366f1;
+  opacity: 0.85;
+}
+:root[data-theme="dark"] .sihhat-cal-weekdays span.is-weekend {
+  color: #7dd3fc;
+}
+
+.sihhat-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 3px;
+}
+.sihhat-cal-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: 10px;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.sihhat-cal-day-num {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease,
+    transform 0.12s ease;
+}
+.sihhat-cal-day:hover:not(:disabled):not(.is-selected) .sihhat-cal-day-num {
+  background: var(--green-light);
+  color: var(--green);
+}
+.sihhat-cal-day.is-outside {
+  color: var(--muted);
+  opacity: 0.45;
+}
+.sihhat-cal-day.is-outside.is-in-range {
+  opacity: 0.78;
+}
+.sihhat-cal-day.is-weekend:not(.is-outside):not(.is-selected) {
+  color: #4f46e5;
+}
+:root[data-theme="dark"] .sihhat-cal-day.is-weekend:not(.is-outside):not(.is-selected) {
+  color: #93c5fd;
+}
+
+/* Today ring & subtle glowing indicator dot */
+.sihhat-cal-day.is-today:not(.is-selected) .sihhat-cal-day-num {
+  border-color: var(--green);
+  color: var(--green);
+  font-weight: 800;
+}
+.sihhat-cal-day.is-today .sihhat-cal-day-num::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--green);
+}
+.sihhat-cal-day.is-today.is-selected .sihhat-cal-day-num::after {
+  background: #ffffff;
+}
+
+/* Continuous Range Ribbon */
+.sihhat-cal-day.is-in-range {
+  border-radius: 0;
+  background: rgba(79, 70, 229, 0.1);
+  color: #312e81;
+}
+.sihhat-cal-day.is-in-range:nth-child(7n + 1) {
+  border-top-left-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+.sihhat-cal-day.is-in-range:nth-child(7n) {
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+:root[data-theme="dark"] .sihhat-cal-day.is-in-range {
+  background: rgba(99, 102, 241, 0.24);
+  color: #e0e7ff;
+}
+.sihhat-cal-day.is-range-start::before,
+.sihhat-cal-day.is-range-end::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: rgba(79, 70, 229, 0.1);
+  pointer-events: none;
+}
+:root[data-theme="dark"] .sihhat-cal-day.is-range-start::before,
+:root[data-theme="dark"] .sihhat-cal-day.is-range-end::before {
+  background: rgba(99, 102, 241, 0.24);
+}
+.sihhat-cal-day.is-range-start::before {
+  left: 50%;
+  right: 0;
+}
+.sihhat-cal-day.is-range-end::before {
+  left: 0;
+  right: 50%;
+}
+.sihhat-cal-day.is-range-start:nth-child(7n)::before,
+.sihhat-cal-day.is-range-end:nth-child(7n + 1)::before {
+  display: none;
+}
+
+/* Selected Day / Range Endpoints */
+.sihhat-cal-day.is-selected {
+  opacity: 1;
+}
+.sihhat-cal-day.is-selected .sihhat-cal-day-num {
+  background: linear-gradient(135deg, #4f46e5 0%, #0284c7 100%);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.34);
+}
+:root[data-theme="dark"] .sihhat-cal-day.is-selected .sihhat-cal-day-num {
+  background: linear-gradient(135deg, #6366f1 0%, #0ea5e9 100%);
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.36);
+}
+.sihhat-cal-day.is-selected.is-active-endpoint .sihhat-cal-day-num {
+  box-shadow:
+    0 4px 14px rgba(79, 70, 229, 0.42),
+    0 0 0 2px rgba(79, 70, 229, 0.24);
+}
+.sihhat-cal-day:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+/* 12-Month Grid */
+.sihhat-cal-months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 0 6px;
+}
+.sihhat-cal-month-btn {
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.sihhat-cal-month-btn:hover {
+  background: var(--green-light);
+  border-color: var(--border-bright);
+  color: var(--green);
+}
+.sihhat-cal-month-btn.is-today:not(.is-selected) {
+  border-color: var(--green);
+  color: var(--green);
+}
+.sihhat-cal-month-btn.is-selected {
+  background: linear-gradient(135deg, #4f46e5 0%, #0284c7 100%);
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+}
+
+/* Popover Footer */
+.sihhat-cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.sihhat-cal-foot-caption {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sihhat-cal-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.sihhat-cal-foot-btn:hover:not(:disabled) {
+  background: var(--green-light);
+  border-color: var(--border-bright);
+  color: var(--green);
+}
+.sihhat-cal-foot-btn.is-today-btn {
+  color: var(--green);
+  background: var(--green-light);
+}
+.sihhat-cal-foot-btn.is-clear-btn:hover {
+  background: var(--error-bg);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: var(--error-ink);
+}
+.sihhat-cal-today-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.24);
+}
+
+@media (max-width: 760px) {
+  .date-filter.date-filter-pro {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    border-radius: 18px;
+    padding: 8px 10px;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .date-filter-range {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .date-filter-divider {
+    display: none;
+  }
+  .date-filter-basis {
+    flex: 1 1 100%;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+  .date-filter.date-filter-pro .date-filter-basis select {
+    width: 100%;
+    padding-left: 8px;
+  }
+}
+
 /* Sihhat.uz Split Login Screen — T6 Aurora */
 .login-screen {
   background: var(--bg-gradient);
@@ -4706,7 +5473,8 @@ tbody tr:hover {
   .login-art::before {
     display: none !important;
   }
-  .breadcrumb {
+  .breadcrumb,
+  .sihhat-cal-popover {
     display: none;
   }
   .stat-card:first-child,

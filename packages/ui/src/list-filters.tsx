@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar } from "lucide-react";
 import { label, usePortal } from "./components";
+import { DatePicker } from "./date-time";
 
 export function useSavedFilters(
   section: string,
@@ -211,10 +212,13 @@ export function ListFilters({
                 <Calendar size={13} /> Davr boshi
               </span>
               <div className="modern-date-input">
-                <input
-                  type="date"
+                <DatePicker
+                  clearable
                   value={filters.from}
-                  onChange={(event) => setFilter("from", event.target.value)}
+                  rangeFrom={filters.from}
+                  rangeTo={filters.to}
+                  rangeRole="start"
+                  onChange={(val) => setFilter("from", val)}
                 />
               </div>
             </label>
@@ -223,11 +227,14 @@ export function ListFilters({
                 <Calendar size={13} /> Davr oxiri
               </span>
               <div className="modern-date-input">
-                <input
-                  type="date"
+                <DatePicker
+                  clearable
                   value={filters.to}
                   min={filters.from || undefined}
-                  onChange={(event) => setFilter("to", event.target.value)}
+                  rangeFrom={filters.from}
+                  rangeTo={filters.to}
+                  rangeRole="end"
+                  onChange={(val) => setFilter("to", val)}
                 />
               </div>
             </label>

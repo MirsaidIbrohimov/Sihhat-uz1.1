@@ -1,6 +1,19 @@
 # Sihhat uz — amalga oshirish holati
 
-Yangilangan: 2026-11-28. Asos: ISHLAB_CHIQISH_REJASI.md va SIHHAT_UZ_ARXITEKTURA.md.
+Yangilangan: 2026-11-29. Asos: ISHLAB_CHIQISH_REJASI.md va SIHHAT_UZ_ARXITEKTURA.md.
+
+## 2026-11-29 Web panellarda maxsus o‘zbekcha sana va davr tanlagich (`DatePicker` / `MonthPicker`) (`packages/ui`)
+
+- **Brauzer defolt sana oynasini almashtirish ([`packages/ui/src/date-calendar.ts`](../packages/ui/src/date-calendar.ts), [`packages/ui/src/date-time.tsx`](../packages/ui/src/date-time.tsx), [`packages/ui/src/styles.css`](../packages/ui/src/styles.css), [`packages/ui/src/portal-enhancements.css`](../packages/ui/src/portal-enhancements.css))**:
+  - Brauzerning standart inglizcha `<input type="date">` va `<input type="month">` oynalari o‘rniga **T6/Y6 Aurora** dizayn tizimiga mos (kunduzgi va tungi rejimlarni qo‘llab-quvvatlovchi) maxsus o‘zbekcha `DatePicker` hamda `MonthPicker` komponentlari yaratildi.
+  - Dushanbadan boshlanuvchi o‘zbekcha hafta kunlari (`Du..Ya`), 12 oylik tezkor oy/yil tanlash panjarasi, `Asia/Tashkent` bo‘yicha «Bugun» belgisi, davr oralig‘ini uzluksiz lenta bilan ajratib ko‘rsatish, tezkor davr tugmalari (`Bugun`, `7 kun`, `30 kun`, `Bu oy`, `O‘tgan oy`), `Escape` va tashqi bosishda yopilish, ekrandan chiqib ketmaslik uchun portal joylashuvi hamda `FormData` / klaviatura (`YYYY-MM-DD` va `DD.MM.YYYY`) mosligi ta’minlandi.
+- **Panellar bo‘ylab ulash**:
+  - [`packages/ui/src/governance.tsx`](../packages/ui/src/governance.tsx) (`Dashboard` `.date-filter-pro` kapsula paneli — bitta yagona kalendar belgisi, `01.11.2026 — 01.12.2026` formati va moslashtirilgan hisob mezoni tanlovi), [`accounting.tsx`](../packages/ui/src/accounting.tsx) (`Hisobot oyi`, `Davr boshi`/`oxiri`), [`list-filters.tsx`](../packages/ui/src/list-filters.tsx), [`operations.tsx`](../packages/ui/src/operations.tsx) (`Kalendar boshi`), [`today.tsx`](../packages/ui/src/today.tsx) (`Ish kuni`) va [`components.tsx`](../packages/ui/src/components.tsx) (`FormDialog` `type="date"`).
+- **Tekshirilgan lokal natijalar (`2026-11-29`, lokal unit, build va headless Chromium tekshiruvlari; rasmiy production qabuli emas; GitHubga push qilinmagan)**:
+  - `npm run check` (`5/5` workspace TypeScript typecheck: **0 xato**).
+  - [`packages/ui/test/date-calendar.test.ts`](../packages/ui/test/date-calendar.test.ts) va mavjud UI/yo‘l/davr testlari (`16/16 pass`).
+  - `npm run build:web` (`@sihhat/superadmin-web` va `@sihhat/partner-web`) hamda `npm run check:secrets` (`581` fayl, `matches: []`) — **0 xato**.
+  - Headless Chromium (`Playwright`) orqali `/superadmin` boshqaruv panelida kunduzgi, tungi va `390px` mobil holatlarda ochiq/yopiq sana paneli, oy tanlagich, tezkor davrlar, `.fill()`/`selectOption()`/`Escape` mosligi va **0 sahifa xatosi** vizual tasdiqlandi.
 
 ## 2026-11-28 Sanatoriyani admin paroli yoki email kodi bilan o‘chirish, bronlardagi namunalarni tozalash va yuqori Sozlamalar tugmasini «Mening hisobim»ga ulash (`apps/api`, `packages/ui`, `test`)
 

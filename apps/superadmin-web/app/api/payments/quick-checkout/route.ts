@@ -64,7 +64,7 @@ async function viaBackend(body: Record<string, unknown>, authHeader?: string | n
     process.env.SIHHAT_API_URL ||
     (process.env.VERCEL || process.env.RENDER
       ? "https://sihhat-api.onrender.com"
-      : "");
+      : "http://127.0.0.1:4000");
   if (!base) return null;
   try {
     const headers: Record<string, string> = {
@@ -94,6 +94,11 @@ async function viaBackend(body: Record<string, unknown>, authHeader?: string | n
 }
 
 export async function POST(req: Request) {
+  const authHeader = req.headers.get("authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ") || authHeader.slice(7).trim().length < 16) {
+    return failure("Bron qilish uchun avval email orqali hisobingizga kiring.", 401, "UNAUTHENTICATED");
+  }
+
   let body: any;
   try {
     body = await req.json();
@@ -104,7 +109,7 @@ export async function POST(req: Request) {
     body = { ...body, guest_phone: normalizeUzbekPhone(body.guest_phone) };
   }
 
-  const backend = await viaBackend(body, req.headers.get("authorization"));
+  const backend = await viaBackend(body, authHeader);
   if (backend) return backend;
 
   const guestName = (body.guest_name || "Mehmon").toString().trim().slice(0, 60);

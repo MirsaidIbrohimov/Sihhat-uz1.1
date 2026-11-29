@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { DatePicker } from "./date-time";
 import {
   ListFilters,
   formatBrSearchQuery,
@@ -373,12 +374,12 @@ export function Inventory() {
                       <span style={{ fontWeight: 600, fontSize: "13px" }}>
                         Boshlanish sanasi:
                       </span>
-                      <input
-                        type="date"
-                        aria-label="Kalendar boshi"
+                      <DatePicker
+                        ariaLabel="Kalendar boshi"
+                        variant="compact"
+                        align="end"
                         value={start}
-                        onChange={(e) => setStart(e.target.value || localDate())}
-                        style={{ padding: "6px 10px", fontSize: "13px" }}
+                        onChange={(val) => setStart(val || localDate())}
                       />
                     </label>
                   </div>

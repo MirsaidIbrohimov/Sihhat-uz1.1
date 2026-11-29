@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, formatMoney, query } from "@sihhat/api-client";
+import { DatePicker } from "./date-time";
 import {
   Act,
   Badge,
@@ -84,10 +85,9 @@ export function TodayWork() {
       <div className="filters">
         <label className="field">
           <span>Ish kuni</span>
-          <input
-            type="date"
+          <DatePicker
             value={day}
-            onChange={(event) => setDay(event.target.value)}
+            onChange={(val) => setDay(val || localDate())}
           />
         </label>
         <button

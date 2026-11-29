@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarDays,
   Camera,
+  ChevronDown,
   Clock,
   Coins,
   CreditCard,
@@ -28,6 +29,8 @@ import { api, formatMoney, query } from "@sihhat/api-client";
 import { prepareAvatarDataUrl, validateAvatarFile } from "./avatar";
 import { formatUserPublicId } from "./account";
 import { ActiveDevicesSection, UserAuthHistoryModal } from "./auth-history";
+import { DatePicker, dashboardRangePresets } from "./date-time";
+import { shiftIsoDate } from "./date-calendar";
 import { ProfileWizard } from "./wizard";
 import { ListFilters, useSavedFilters } from "./list-filters";
 import { newPasswordFields } from "./password-fields";
@@ -122,6 +125,7 @@ export function Dashboard() {
         .slice(0, 10),
     ),
     [basis, setBasis] = useState("SERVICE");
+  const rangePresets = dashboardRangePresets(today);
   const financial = ctx.admin || ctx.allowed("reports.financial.read");
   const remote = useRemote(
     (ctx.admin ? "/superadmin/reports" : "/partner/reports") +
@@ -154,30 +158,71 @@ export function Dashboard() {
             : "Sanatoriyangizning bronlari, bandlik va jamoa jarayoni."
         }
       >
-        <div className="date-filter">
-          <CalendarDays size={17} aria-hidden="true" />
-          <input
-            aria-label="Davr boshi"
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-          <span>—</span>
-          <input
-            aria-label="Davr oxiri"
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-          <select
-            aria-label="Bron hisobi mezoni"
-            value={basis}
-            onChange={(e) => setBasis(e.target.value)}
-          >
-            <option value="SERVICE">Yashash davri</option>
-            <option value="CREATED">Yaratilgan sana</option>
-            <option value="PAYMENT">To‘langan sana</option>
-          </select>
+        <div className="date-filter date-filter-pro">
+          <div className="date-filter-range">
+            <span className="date-filter-badge" aria-hidden="true">
+              <CalendarDays size={15} />
+            </span>
+            <DatePicker
+              ariaLabel="Davr boshi"
+              variant="pill"
+              showIcon={false}
+              value={from}
+              rangeFrom={from}
+              rangeTo={to}
+              rangeRole="start"
+              presets={rangePresets}
+              onSelectPreset={(preset) => {
+                setFrom(preset.from);
+                setTo(preset.to);
+              }}
+              onChange={(nextFrom) => {
+                if (!nextFrom) return;
+                setFrom(nextFrom);
+                if (to && nextFrom >= to) setTo(shiftIsoDate(nextFrom, 1));
+              }}
+            />
+            <span className="date-filter-sep" aria-hidden="true">
+              —
+            </span>
+            <DatePicker
+              ariaLabel="Davr oxiri"
+              variant="pill"
+              showIcon={false}
+              align="end"
+              value={to}
+              rangeFrom={from}
+              rangeTo={to}
+              rangeRole="end"
+              presets={rangePresets}
+              onSelectPreset={(preset) => {
+                setFrom(preset.from);
+                setTo(preset.to);
+              }}
+              onChange={(nextTo) => {
+                if (!nextTo) return;
+                setTo(nextTo);
+                if (from && nextTo <= from) setFrom(shiftIsoDate(nextTo, -1));
+              }}
+            />
+          </div>
+          <span className="date-filter-divider" aria-hidden="true" />
+          <div className="date-filter-basis">
+            <select
+              aria-label="Bron hisobi mezoni"
+              value={basis}
+              onChange={(e) => setBasis(e.target.value)}
+            >
+              <option value="SERVICE">Yashash davri</option>
+              <option value="CREATED">Yaratilgan sana</option>
+              <option value="PAYMENT">To‘langan sana</option>
+            </select>
+            <ChevronDown
+              size={14}
+              className="date-filter-basis-icon"
+              aria-hidden="true"
+            />
+          </div>
         </div>
       </PageHeading>
       {remote.loading ? (

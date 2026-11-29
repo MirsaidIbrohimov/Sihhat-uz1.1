@@ -34,7 +34,7 @@ import {
   type Page,
 } from "@sihhat/api-client";
 import { SelectionGroup } from "./selections";
-import { DateTimePicker, TimePicker } from "./date-time";
+import { DatePicker, DateTimePicker, TimePicker } from "./date-time";
 import { AgeList, ChildPrices, TextList } from "./value-editors";
 import {
   EmailAvailabilityInput,
@@ -1092,6 +1092,15 @@ export function FormDialog({
                       />
                     ) : f.type === "string-list" ? (
                       <TextList name={f.key} label={f.label} value={f.value} />
+                    ) : f.type === "date" ? (
+                      <DatePicker
+                        name={f.key}
+                        defaultValue={String(f.value ?? "")}
+                        required={f.required}
+                        clearable={!f.required}
+                        min={typeof f.min === "string" ? f.min : undefined}
+                        max={typeof f.max === "string" ? f.max : undefined}
+                      />
                     ) : f.type === "time" ? (
                       <TimePicker
                         name={f.key}
