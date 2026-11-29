@@ -277,9 +277,9 @@ test("sihhat.uz: Kirish -> Foydalanuvchi -> Email OTP -> 5 bo‘limli shaxsiy ka
 
   await page.getByLabel(/Elektron pochta/i).fill("azizbek@mail.uz");
   await page.getByRole("button", { name: /Tasdiqlash kodini yuborish/i }).click();
-  expect(otpRequestedEmail).toBe("azizbek@mail.uz");
 
   await expect(page.getByText("azizbek@mail.uz")).toBeVisible();
+  expect(otpRequestedEmail).toBe("azizbek@mail.uz");
   await page.getByLabel(/6 xonali kodni kiriting/i).fill("654321");
 
   // 4. All 5 mobile-web sections appear!
