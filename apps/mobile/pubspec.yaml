@@ -69,6 +69,8 @@ flutter:
     - assets/welcome-retreat.png
     - assets/branding/sihhat-logo.png
     - assets/branding/sihhat-logo.jpg
+    - assets/branding/login-partner-retreat.jpg
+    - assets/branding/hero-retreat.jpg
     - assets/illustrations/wellness-retreat.png
     - assets/licenses/
   fonts:

@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <application
-        android:label="Sihhat.uz"
+        android:label="${appName}"
         android:allowBackup="false"
         android:extractNativeLibs="true"
         android:usesCleartextTraffic="false"
@@ -47,7 +47,7 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="sihhat" android:host="payment-return"/>
+                <data android:scheme="sihhat" android:host="${deeplinkHost}"/>
             </intent-filter>
         </activity>
         <service
