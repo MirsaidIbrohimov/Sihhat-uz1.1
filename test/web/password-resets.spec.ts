@@ -269,13 +269,17 @@ test("partner login forgot-password flow submits request and superadmin Password
   await navBtn.click();
 
   await expect(page).toHaveURL(/\/superadmin\/password-resets$/);
-  await expect(page.getByRole("heading", { name: "Parol tiklash arizalari" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Parol tiklash arizalari", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("@zomin.direktor")).toBeVisible();
   await expect(page.getByText("@noma.lum")).toBeVisible();
 
-  // 3. Resolve first request using generated strong password
+  // 3. Open detail modal for first request and resolve using generated strong password
   const firstRow = page.locator("tr", { hasText: "@zomin.direktor" });
-  await firstRow.getByRole("button", { name: "Parolni tiklash" }).click();
+  await firstRow.getByRole("button", { name: "Batafsil" }).click();
+  await expect(page.locator(".modal").getByText("198.51.100.42")).toBeVisible();
+  await page.locator(".modal").getByRole("button", { name: "Parolni tiklash" }).click();
   await page.getByRole("button", { name: "Tasodifiy kuchli parol yaratish" }).click();
   await page.getByRole("button", { name: "Parolni tiklash va yopish" }).click();
 
@@ -283,12 +287,14 @@ test("partner login forgot-password flow submits request and superadmin Password
   expect(resolvePayload?.new_password?.length).toBeGreaterThanOrEqual(8);
   await expect(navBtn.locator(".nav-count-badge")).toHaveText("1");
 
-  // 4. Reject second (unmatched) request
+  // 4. Reject second (unmatched) request via row overflow menu
   const secondRow = page.locator("tr", { hasText: "@noma.lum" });
-  await secondRow.getByRole("button", { name: "Rad etish" }).click();
+  await secondRow.getByRole("button", { name: /Boshqa amallar/ }).click();
+  await page.getByRole("button", { name: "Rad etish" }).click();
   await page.getByLabel(/Rad etish sababi/).fill("Hisob bazada topilmadi");
   await page.locator(".modal").getByRole("button", { name: "Rad etish" }).click();
 
-  expect(rejectPayload?.reason).toBe("Hisob bazada topilmadi");
   await expect(page.getByText("Ushbu bo‘limda parol tiklash arizalari yo‘q")).toBeVisible();
+  expect(rejectPayload?.reason).toBe("Hisob bazada topilmadi");
+  await expect(navBtn.locator(".nav-count-badge")).toHaveCount(0);
 });

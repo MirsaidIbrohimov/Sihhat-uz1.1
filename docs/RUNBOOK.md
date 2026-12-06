@@ -2,6 +2,15 @@
 
 Buyruqlar loyiha ildizidan bajariladi. Tekshiruvlarning haqiqiy natijasi [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)da, talablar [arxitektura](SIHHAT_UZ_ARXITEKTURA.md)da.
 
+## Superadmin «Parol tiklash arizalari» (`PasswordResetRequest`) (2026-12-06)
+
+1. **Ma’lumotlar bazasi migratsiyasi (`202612060001_password_reset_requests`)**:
+   - `202612060001_password_reset_requests`: `PasswordResetRequest` jadvalini va status/userId/attemptedLogin indekslarini yaratadi.
+   - Server ishga tushganda `AuthService.onModuleInit` idempotent `CREATE TABLE IF NOT EXISTS "PasswordResetRequest"` himoyasini, `PasswordResetService.onModuleInit` esa avvalgi `OutboxEvent` (`partner.password_reset_requested`) yozuvlarini dublikatsiz backfill qilishni bajaradi; production deployda `npm run db:migrate -w @sihhat/api` bajarilishi tavsiya etiladi.
+2. **Parol tiklash oqimi va API endpointlari**:
+   - Hamkorlar kirish sahifasidagi **«Parolni unutdingizmi?»** formasi (`POST /auth/partner-forgot-password`) arizani `PasswordResetRequest` jadvaliga saqlaydi, Superadmin uchun darhol `IN_APP` bildirishnoma yaratadi hamda Superadmin Email va Telegram botiga `/superadmin/password-resets` havolasi bilan xabar yuboradi.
+   - Superadmin panelida **Ish jarayoni → Parol tiklash arizalari** (`/superadmin/password-resets`) bo‘limidan arizalarni ko‘rish (`GET /superadmin/password-resets`, `GET /superadmin/password-resets/:id`), xodim uchun yangi parol o‘rnatish va eski sessiyalarni yopish (`POST /superadmin/password-resets/:id/resolve`, topilmagan login uchun xodimni qo‘lda bog‘lash imkoniyati bilan) yoki sabab bilan rad etish (`POST /superadmin/password-resets/:id/reject`) mumkin.
+
 ## Superadmin «Xabarlar nazorati» (`NotificationRule`) (2026-12-06)
 
 1. **Ma’lumotlar bazasi migratsiyasi (`202612060002_notification_rules`)**:
@@ -292,6 +301,18 @@ private saqlanadi. [Yuklash havolasi](../ilova/README.md).
   - `ANDROID_KEY_PASSWORD` — key paroli;
   - `ANDROID_KEY_ALIAS` — masalan `sihhat-pilot`.
 - Qo‘lda yig‘ilganda: `npm run mobile:release -- https://sihhat-api.onrender.com` va `python scripts/check-apk-secrets.py .local/releases/sihhat-uz-release.apk` bajarilib, `.local/releases/sihhat-uz.apk` GitHub Releasesga (`sihhat-uz.apk` nomi bilan) yuklanadi.
+
+### Hamkorlar Android APK (`apps/partner-android`, `https://www.sihhat.uz/hamkorlar`)
+
+- `apps/partner-android` — qo‘lda kiritilgan namunaviy ma’lumotlarsiz, bevosita jonli **`https://www.sihhat.uz/hamkorlar`** hamkorlar panelini ishga tushiruvchi nativ Kotlin Android WebView ilovasi (`uz.sihhat.partner`, label `Sihhat Hamkor`, `minSdk 24`, `targetSdk 36`).
+- Mavjud `apps/mobile/android/key.properties` yoki `.local/android-signing/key.properties` kalitidan foydalanadi (`v1+v2+v3` imzo, `debuggable=false`, `usesCleartextTraffic=false`, `allowBackup=false`).
+- Yig‘ish va tekshirish:
+  ```powershell
+  npm run mobile:partner:release
+  python scripts/check-apk-secrets.py apk/sihhat-hamkor.apk
+  npm run check:secrets
+  ```
+- Ixtiyoriy boshqa HTTPS panel manzili uchun: `npm run mobile:partner:release -- https://www.sihhat.uz/hamkorlar`. Tayyor imzolangan APK `apk/sihhat-hamkor.apk`, `admins apk/sihhat-hamkor.apk` va `.local/releases/sihhat-hamkor.apk` manzillariga yoziladi (Gitga kiritilmaydi; SHA-256 dalili `.local/releases/android-partner-release.json`da).
 
 Server konfiguratsiyasi: `PUBLIC_DEMO_ENABLED=true`, `DEMO_OTP_ENABLED=true`,
 `NODE_ENV=test`, nomi `_demo` bilan tugaydigan **alohida database**,
