@@ -199,6 +199,52 @@ test("partner login forgot-password flow submits request and superadmin Password
       return;
     }
 
+    if (path === "/api/superadmin/reports") {
+      await route.fulfill({
+        json: {
+          sanatorium: null,
+          generated_at: "2026-12-06T12:00:00.000Z",
+          bookings: 0,
+          booking_statuses: {},
+          paid_bookings: [],
+          room_nights: 0,
+          guest_nights: 0,
+          sellable_room_nights: 100,
+          occupancy: 0,
+          gmv: "0",
+          refunds: "0",
+          net_online_receipts: "0",
+          verified_offline_receipts: "0",
+          offline_cash_receipts: "0",
+          offline_terminal_receipts: "0",
+          unverified_offline_receipts: "0",
+          paid_payouts: "0",
+          sanatorium_payable: "0",
+          refund_payable: "0",
+          payout_in_transit: "0",
+          receivable: "0",
+          deferred_service_revenue: "0",
+          platform_revenue: "0",
+          currency: "UZS",
+          minor_unit: "tiyin",
+        },
+      });
+      return;
+    }
+
+    if (path === "/api/superadmin/ai/usage") {
+      await route.fulfill({
+        json: {
+          requests: 0,
+          input_tokens: 0,
+          output_tokens: 0,
+          unmetered_requests: 0,
+          groups: [],
+        },
+      });
+      return;
+    }
+
     await route.fulfill({
       json: { data: [], total: 0, page: 1, pages: 1, limit: 20 },
     });
