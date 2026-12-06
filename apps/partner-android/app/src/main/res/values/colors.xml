@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="partner_dark_bg">#0A0F1F</color>
+    <color name="partner_dark_surface">#141D38</color>
+    <color name="partner_light_bg">#F6F8FC</color>
+    <color name="partner_accent_indigo">#6366F1</color>
+    <color name="partner_accent_sky">#0EA5E9</color>
+    <color name="partner_text_primary">#F8FAFC</color>
+    <color name="partner_text_muted">#94A3B8</color>
+</resources>

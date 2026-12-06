@@ -2,6 +2,15 @@
 
 Buyruqlar loyiha ildizidan bajariladi. Tekshiruvlarning haqiqiy natijasi [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)da, talablar [arxitektura](SIHHAT_UZ_ARXITEKTURA.md)da.
 
+## Superadmin «Xabarlar nazorati» (`NotificationRule`) (2026-12-06)
+
+1. **Ma’lumotlar bazasi migratsiyasi (`202612060002_notification_rules`)**:
+   - `202612060002_notification_rules`: `NotificationRule` jadvalini (`topic` PK, `enabled`, `inAppEnabled`, `pushEnabled`, `telegramEnabled`, `emailEnabled`, `updatedBy`, `createdAt`, `updatedAt`) yaratadi.
+   - Server ishga tushganda `NotificationRulesService.onModuleInit` idempotent `CREATE TABLE IF NOT EXISTS "NotificationRule"` himoyasini bajaradi; production deployda `npm run db:migrate -w @sihhat/api` bajarilishi tavsiya etiladi.
+2. **Nazorat tartibi va API endpointlari (faqat `SUPERADMIN`)**:
+   - Superadmin panelida **Aloqa → Xabarlar nazorati** (`/superadmin/notification-rules`) bo‘limidan 5 guruhdagi barcha 33 ta tizim xabari holati va kanallarini (`Ilova/Panel`, `Push`, `Telegram`, `Email`) real vaqtda yoqib-o‘chirish mumkin (`GET /superadmin/notification-rules`, `PATCH /superadmin/notification-rules`, `POST /superadmin/notification-rules/bulk`, `POST /superadmin/notification-rules/reset`).
+   - O‘zgarishlar PostgreSQL orqali `api`, `worker` va `telegram-worker` jarayonlariga darhol ta’sir qiladi va `AuditLog`da saqlanadi. Kirish/xavfsizlik OTP tasdiqlash kodlari tizimga kirishni bloklamaslik uchun doimo faol qoladi.
+
 ## Hamkor arizalari, kirish tarixi (IP/qurilma) va markazlashtirilgan Yordam (2026-11-24)
 
 1. **Ma’lumotlar bazasi migratsiyalari (jami 21 ta)**:

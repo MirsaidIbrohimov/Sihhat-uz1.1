@@ -185,6 +185,7 @@ export const label: Record<string, string> = {
   ARCHIVED: "Arxivlangan",
   PENDING_APPROVAL: "Tasdiq kutilmoqda",
   PENDING: "Kutilmoqda",
+  RESOLVED: "Tiklangan",
   BLOCKED: "Bloklangan",
   REVOKED: "Bekor qilingan",
   REJECTED: "Rad etilgan",
@@ -244,6 +245,7 @@ export function Badge({ value }: { value: string }) {
     "VERIFIED",
     "PUBLISHED",
     "COMPLETED",
+    "RESOLVED",
   ].includes(value)
     ? "green"
     : ["FAILED", "REJECTED", "BLOCKED", "PAYMENT_EXCEPTION"].includes(value)

@@ -17,6 +17,7 @@ import {
   Eye,
   EyeOff,
   HeartPulse,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -26,6 +27,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   UserPlus,
   Users,
@@ -64,6 +66,7 @@ import {
   Dashboard,
   Sanatoriums,
   PartnerRegistrations,
+  PasswordResets,
   Profile,
   Staff,
   AppUsers,
@@ -79,6 +82,7 @@ import {
   Audit,
   Reconciliation,
   Notifications,
+  NotificationRules,
 } from "./modules";
 
 const links = [
@@ -94,6 +98,12 @@ const links = [
     id: "partner-registrations",
     label: "Hamkor arizalari",
     icon: ClipboardList,
+    admin: true,
+  },
+  {
+    id: "password-resets",
+    label: "Parol tiklash arizalari",
+    icon: KeyRound,
     admin: true,
   },
   {
@@ -163,6 +173,12 @@ const links = [
     permission: "reviews.reply",
   },
   { id: "notifications", label: "Bildirishnomalar", icon: Bell },
+  {
+    id: "notification-rules",
+    label: "Xabarlar nazorati",
+    icon: SlidersHorizontal,
+    admin: true,
+  },
   { id: "telegram", label: "Telegram bot", icon: Mail },
   {
     id: "partner-terms",
@@ -193,6 +209,7 @@ const navigationGroups = [
       "today",
       "sanatoriums",
       "partner-registrations",
+      "password-resets",
       "profile",
       "bookings",
       "inventory",
@@ -211,6 +228,7 @@ const navigationGroups = [
       "messages",
       "reviews",
       "notifications",
+      "notification-rules",
     ],
   },
   {
@@ -223,12 +241,14 @@ function SidebarNavigation({
   section,
   accountant,
   pendingRegistrations,
+  pendingPasswordResets,
   go,
 }: {
   items: typeof links;
   section: string;
   accountant: boolean;
   pendingRegistrations: number;
+  pendingPasswordResets: number;
   go: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -282,6 +302,11 @@ function SidebarNavigation({
                   {item.id === "partner-registrations" && pendingRegistrations > 0 && (
                     <span className="nav-count-badge" title={`${pendingRegistrations} ta kutilayotgan ariza`}>
                       {pendingRegistrations}
+                    </span>
+                  )}
+                  {item.id === "password-resets" && pendingPasswordResets > 0 && (
+                    <span className="nav-count-badge" title={`${pendingPasswordResets} ta parol tiklash arizasi`}>
+                      {pendingPasswordResets}
                     </span>
                   )}
                 </button>
@@ -527,16 +552,16 @@ function Login({
           spec={{
             title: "Parolni unutdingizmi?",
             description:
-              "Tizimga kiradigan loginingizni kiriting. Xabar darhol superadminning elektron pochtasi va Telegram botiga yuboriladi.",
-            button: "Superadminga xabar yuborish",
+              "Tizimga kiradigan loginingiz yoki emailingizni kiriting. Arizangiz Superadmin panelining «Parol tiklash arizalari» bo‘limiga tushadi hamda administrator elektron pochtasi va Telegram botiga xabar yuboriladi.",
+            button: "Ariza yuborish",
             fields: [
               {
                 key: "login",
-                label: "Loginingiz",
+                label: "Loginingiz yoki email",
                 required: true,
                 minLength: 3,
-                maxLength: 64,
-                hint: "Masalan: zomin.direktor yoki resepsion logini",
+                maxLength: 120,
+                hint: "Masalan: zomin.direktor yoki director@sanatoriya.uz",
               },
               {
                 key: "phone",
@@ -556,7 +581,7 @@ function Login({
               api("/auth/partner-forgot-password", "POST", values),
             done: () => {
               setForgotSuccess(
-                "So‘rov superadminga yuborildi. Administrator tez orada siz bilan bog‘lanib vaqtinchalik parol beradi.",
+                "Parolni tiklash arizangiz Superadminga yuborildi. Administrator tez orada siz bilan bog‘lanib yangi parol beradi.",
               );
             },
           }}
@@ -631,7 +656,8 @@ export function Portal({
     [brQuickCode, setBrQuickCode] = useState(""),
     [brQuickBusy, setBrQuickBusy] = useState(false),
     [quickProfile, setQuickProfile] = useState<Row | null>(null),
-    [pendingRegistrations, setPendingRegistrations] = useState(0);
+    [pendingRegistrations, setPendingRegistrations] = useState(0),
+    [pendingPasswordResets, setPendingPasswordResets] = useState(0);
   const sessionGeneration = useRef(0);
   const lastAutoOpenedRef = useRef("");
   const isAdminMode = mode === "admin";
@@ -853,10 +879,14 @@ export function Portal({
   useEffect(() => {
     if (!admin || !actor || actor.mustChangePassword) {
       setPendingRegistrations(0);
+      setPendingPasswordResets(0);
       return;
     }
     api("/superadmin/partner-registrations?status=PENDING&limit=1")
       .then((r) => setPendingRegistrations(Number(r?.pending_count ?? r?.total ?? 0)))
+      .catch(() => undefined);
+    api("/superadmin/password-resets?status=PENDING&limit=1")
+      .then((r) => setPendingPasswordResets(Number(r?.pending_count ?? r?.total ?? 0)))
       .catch(() => undefined);
   }, [actor?.id, actor?.mustChangePassword, admin, epoch]);
   useEffect(() => {
@@ -1014,6 +1044,8 @@ export function Portal({
         return <Sanatoriums />;
       case "partner-registrations":
         return <PartnerRegistrations />;
+      case "password-resets":
+        return <PasswordResets />;
       case "profile":
         return <Profile />;
       case "staff":
@@ -1046,6 +1078,8 @@ export function Portal({
         return <Reconciliation />;
       case "notifications":
         return <Notifications />;
+      case "notification-rules":
+        return <NotificationRules />;
       default:
         return null;
     }
@@ -1130,6 +1164,7 @@ export function Portal({
             section={section}
             accountant={accountant}
             pendingRegistrations={pendingRegistrations}
+            pendingPasswordResets={pendingPasswordResets}
             go={go}
           />
           <div className="sidebar-foot">

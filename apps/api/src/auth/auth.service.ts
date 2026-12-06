@@ -19,7 +19,7 @@ export const optionalEmailSchema = z.string().trim().toLowerCase().email('To‘g
 export const passwordSchema = z.string().min(8).max(128).refine(v => /[a-z]/.test(v) && /[A-Z]/.test(v) && /[0-9]/.test(v), 'Parolda katta/kichik harf va raqam bo‘lsin');
 export const staffLoginInput = z.object({ login: loginSchema, password: z.string().min(1).max(128), mfa_code: z.string().optional() }).passthrough();
 export const partnerForgotPasswordInput = z.object({
-  login: loginSchema,
+  login: z.string().trim().toLowerCase().min(3).max(120).regex(/^[a-z0-9._@+-]+$/),
   phone: z.string().trim().max(30).optional(),
   note: z.string().trim().max(300).optional(),
 }).strict();
@@ -412,31 +412,46 @@ export class AuthService implements OnModuleInit {
       return { ...session, user: this.publicUser(current) };
     });
   }
-  async partnerForgotPassword(body: unknown, ip: string) {
+  async partnerForgotPassword(body: unknown, ipOrMeta: string | AuthRequestMeta) {
     if (this.config.PUBLIC_DEMO_ENABLED) fail('DEMO_ACCESS_DENIED', 'Demo serverda parol tiklash yopiq', 403);
     const input = parse(partnerForgotPasswordInput, body);
+    const meta: AuthRequestMeta = typeof ipOrMeta === 'string'
+      ? { rateLimitIp: ipOrMeta, ipAddress: ipOrMeta }
+      : (ipOrMeta ?? {});
+    const rateLimitIp = meta.rateLimitIp ?? meta.ipAddress ?? 'unknown';
+    const auditIp = normalizeIp(meta.ipAddress ?? rateLimitIp);
+    const deviceLabel = meta.deviceLabel || 'Brauzer · Noma’lum qurilma';
     const searchLogin = input.login.trim().toLowerCase();
-    await this.limit(`forgot-ip:${ip}`, 10, 3600);
+    await this.limit(`forgot-ip:${rateLimitIp}`, 10, 3600);
     await this.limit(`forgot-login:${searchLogin}`, 5, 3600);
     const usernamePart = searchLogin.includes('@') ? searchLogin.split('@')[0] : searchLogin;
 
     await this.db.atomic(async tx => {
       const target = await tx.user.findFirst({
         where: {
-          kind: { not: 'CUSTOMER' },
-          OR: [{ login: searchLogin }, { login: usernamePart }],
+          kind: 'STAFF',
+          OR: [
+            { login: { equals: searchLogin, mode: 'insensitive' as const } },
+            { login: { equals: usernamePart, mode: 'insensitive' as const } },
+            ...(searchLogin.includes('@') ? [{ email: { equals: searchLogin, mode: 'insensitive' as const } }] : []),
+          ],
         },
-        select: { id: true, name: true, login: true, phone: true, kind: true, status: true },
+        select: { id: true, publicId: true, name: true, login: true, email: true, phone: true, kind: true, status: true },
       });
+      let sanatoriumId: string | null = null;
       let sanatoriumName: string | null = null;
+      let userRole: string | null = null;
       if (target) {
-        const m = await tx.membership.findFirst({
+        const memberships = await tx.membership.findMany({
           where: { userId: target.id },
           orderBy: { createdAt: 'asc' },
-          select: { sanatoriumId: true },
+          select: { sanatoriumId: true, role: true, status: true },
         });
-        if (m) {
-          const san = await tx.sanatorium.findUnique({ where: { id: m.sanatoriumId }, select: { name: true } });
+        const primary = memberships.find(m => m.status === 'ACTIVE') ?? memberships[0] ?? null;
+        if (primary) {
+          sanatoriumId = primary.sanatoriumId;
+          userRole = primary.role;
+          const san = await tx.sanatorium.findUnique({ where: { id: primary.sanatoriumId }, select: { name: true } });
           sanatoriumName = san?.name ?? null;
         }
       }
@@ -444,26 +459,81 @@ export class AuthService implements OnModuleInit {
         where: { kind: 'SUPERADMIN', status: 'ACTIVE' },
         select: { id: true },
       });
+      const adminIds = admins.map(a => a.id);
       const cleanPhone = input.phone?.trim() || null;
       const cleanNote = input.note?.trim() || null;
-      await audit(tx, target?.id ?? null, 'auth.partner_forgot_password', target?.id ?? searchLogin, undefined, undefined, {
-        attempted_login: searchLogin,
-        user_found: Boolean(target),
-        ip,
-      });
-      await emit(tx, 'partner.password_reset_requested', {
-        recipient_ids: admins.map(a => a.id),
+      const targetEmail = target ? (target.email ?? (target.login?.includes('@') ? target.login : null)) : null;
+
+      let requestId: string | null = null;
+      if (typeof (tx as any).passwordResetRequest?.create === 'function') {
+        const createdReq = await tx.passwordResetRequest.create({
+          data: {
+            status: 'PENDING',
+            attemptedLogin: searchLogin,
+            contactPhone: cleanPhone,
+            note: cleanNote,
+            userFound: Boolean(target),
+            userId: target?.id ?? null,
+            userPublicId: target?.publicId ?? null,
+            userName: target?.name ?? null,
+            userLogin: target?.login ?? null,
+            userEmail: targetEmail,
+            userPhone: target?.phone ?? null,
+            userRole,
+            sanatoriumId,
+            sanatoriumName,
+            submittedIp: auditIp,
+            submittedDevice: deviceLabel,
+          },
+        });
+        requestId = createdReq.id;
+      }
+
+      const alertPayload = {
+        recipient_ids: adminIds,
+        request_id: requestId,
         attempted_login: searchLogin,
         user_found: Boolean(target),
         user_id: target?.id ?? null,
+        user_public_id: target?.publicId ?? null,
         user_name: target?.name ?? null,
+        user_login: target?.login ?? null,
+        user_email: targetEmail,
         user_phone: target?.phone ?? null,
+        user_role: userRole,
+        sanatorium_id: sanatoriumId,
         sanatorium_name: sanatoriumName,
         contact_phone: cleanPhone,
         note: cleanNote,
-        ip,
+        ip: auditIp,
+        device: deviceLabel,
         requested_at: new Date().toISOString(),
+      };
+
+      await audit(tx, target?.id ?? null, 'auth.partner_forgot_password', requestId ?? target?.id ?? searchLogin, sanatoriumId ?? undefined, undefined, {
+        request_id: requestId,
+        attempted_login: searchLogin,
+        user_found: Boolean(target),
+        user_id: target?.id ?? null,
+        ip: auditIp,
+        device: deviceLabel,
       });
+
+      const ev = await emit(tx, 'partner.password_reset_requested', alertPayload);
+      if (adminIds.length && ev?.id && (tx as any).notificationDelivery?.createMany) {
+        const now = new Date();
+        await (tx as any).notificationDelivery.createMany({
+          data: adminIds.map(userId => ({
+            eventId: ev.id,
+            userId,
+            channel: 'IN_APP',
+            status: 'SENT',
+            sentAt: now,
+            payload: { topic: 'partner.password_reset_requested', ...alertPayload },
+          })),
+          skipDuplicates: true,
+        });
+      }
     });
 
     return {

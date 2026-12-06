@@ -26,6 +26,13 @@ export class EmailService {
     code: string;
     sanatoriumName: string;
   }> = [];
+  readonly sentPasswordResetEmails: Array<{
+    id: string;
+    to: string;
+    login: string;
+    subject: string;
+    text: string;
+  }> = [];
   private transporter: Transporter | null = null;
 
   get configured(): boolean {
@@ -620,6 +627,117 @@ export class EmailService {
         },
         failOnError: false,
         errorMessage: 'Hamkor arizasi rad etilganligi haqidagi emailni yuborishda xatolik',
+      });
+      return 'SENT';
+    } catch {
+      return 'FAILED';
+    }
+  }
+
+  async sendPartnerPasswordResetDone(params: {
+    id: string;
+    email: string;
+    name: string;
+    login: string;
+    sanatoriumName?: string | null;
+    mustChangePassword?: boolean;
+  }): Promise<'SENT' | 'SKIPPED' | 'FAILED'> {
+    if (this.config.NODE_ENV === 'production' && !this.configured) {
+      return 'SKIPPED';
+    }
+    const partnerUrl = (this.config.TELEGRAM_PARTNER_URL || 'https://www.sihhat.uz/hamkorlar').replace(/\/+$/, '');
+    const subject = `Sihhat.uz — Hamkor hisobingiz paroli yangilandi (@${params.login})`;
+    const sanLine = params.sanatoriumName ? `\n• Sanatoriya: ${params.sanatoriumName}` : '';
+    const nextStep = params.mustChangePassword
+      ? 'Ilk kirishda tizim sizdan shaxsiy yangi parol o‘rnatishni so‘raydi.'
+      : 'Kirgandan so‘ng «Mening hisobim» bo‘limidan parolni istalgan payt o‘zgartirishingiz mumkin.';
+    const text =
+      `Assalomu alaykum, ${params.name}!\n\n` +
+      `Parolni tiklash bo‘yicha yuborgan arizangiz Superadmin tomonidan bajarildi va hisobingiz uchun yangi parol o‘rnatildi (barcha eski sessiyalar xavfsizlik uchun yopildi).\n\n` +
+      `Hisob ma’lumotlari:${sanLine}\n` +
+      `• Login: @${params.login}\n\n` +
+      `Administrator taqdim etgan yangi parol bilan Hamkorlar paneliga kirishingiz mumkin:\n${partnerUrl}\n\n` +
+      `${nextStep}\n\n` +
+      `Agar siz bu so‘rovni yubormagan bo‘lsangiz, zudlik bilan Sihhat.uz administratori bilan bog‘laning.`;
+
+    const safeName = this.escapeHtml(params.name);
+    const safeLogin = this.escapeHtml(params.login);
+    const safeSan = params.sanatoriumName ? this.escapeHtml(params.sanatoriumName) : '';
+    const safeUrl = this.escapeHtml(partnerUrl);
+    const safeNext = this.escapeHtml(nextStep);
+
+    const html = `
+            <!doctype html>
+            <html lang="uz">
+            <head><meta charset="utf-8"></head>
+            <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="table-layout: fixed;">
+                <tr>
+                  <td align="center" style="padding: 36px 16px;">
+                    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 520px; background: #ffffff; border-radius: 20px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0; overflow: hidden;">
+                      <tr>
+                        <td style="background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%); padding: 26px 32px; text-align: center;">
+                          <div style="display: inline-block; background: rgba(255,255,255,0.2); color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; padding: 4px 12px; border-radius: 999px; margin-bottom: 8px;">PAROL TIKLANDI</div>
+                          <h1 style="color: #ffffff; font-size: 25px; font-weight: 800; margin: 0;">Sihhat.uz</h1>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 28px 32px;">
+                          <h2 style="font-size: 19px; font-weight: 800; color: #0f172a; margin: 0 0 12px 0;">Hisobingiz paroli yangilandi</h2>
+                          <p style="font-size: 14px; color: #334155; margin: 0 0 18px 0; line-height: 1.65;">
+                            Assalomu alaykum, <strong>${safeName}</strong>! Parolni tiklash arizangiz Superadmin tomonidan bajarildi va xavfsizlik uchun barcha eski qurilma sessiyalari yopildi.
+                          </p>
+                          <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; margin-bottom: 20px;">
+                            ${safeSan ? `<tr><td style="padding: 9px 14px; border-bottom: 1px solid #e2e8f0; font-size: 12px; color: #64748b; width: 38%;">Sanatoriya</td><td style="padding: 9px 14px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #0f172a; font-weight: 700;">${safeSan}</td></tr>` : ''}
+                            <tr><td style="padding: 9px 14px; font-size: 12px; color: #64748b; width: 38%;">Login</td><td style="padding: 9px 14px; font-size: 13px; color: #0f172a; font-weight: 700;">@${safeLogin}</td></tr>
+                          </table>
+                          <div style="text-align: center; margin-bottom: 18px;">
+                            <a href="${safeUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 12px;">Hamkorlar paneliga kirish →</a>
+                          </div>
+                          <p style="font-size: 13px; color: #64748b; margin: 0; line-height: 1.55;">
+                            Administrator taqdim etgan yangi parol bilan tizimga kiring. ${safeNext}
+                          </p>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="background: #f8fafc; padding: 14px 32px; border-top: 1px solid #f1f5f9; text-align: center;">
+                          <p style="font-size: 12px; color: #94a3b8; margin: 0;">© ${new Date().getFullYear()} Sihhat.uz · Xavfsizlik xabarnomasi</p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </body>
+            </html>`;
+
+    if (this.config.NODE_ENV !== 'production') {
+      this.sentPasswordResetEmails.push({
+        id: params.id,
+        to: params.email,
+        login: params.login,
+        subject,
+        text,
+      });
+    }
+
+    try {
+      await this.deliverEmail({
+        id: `partner-password-reset-${params.id}`,
+        to: params.email,
+        subject,
+        text,
+        html,
+        devPayload: {
+          email: params.email,
+          kind: 'password_reset_done',
+          name: params.name,
+          login: params.login,
+          sanatoriumName: params.sanatoriumName ?? null,
+          partnerUrl,
+        },
+        failOnError: false,
+        errorMessage: 'Parol tiklanganligi haqidagi emailni yuborishda xatolik',
       });
       return 'SENT';
     } catch {

@@ -84,12 +84,13 @@ export function formatAdminAlert(topic: string, payload: Record<string, any> = {
       const phone = safeText(payload.contact_phone || payload.user_phone || 'Ko‘rsatilmagan', 40);
       const note = safeText(payload.note || 'Yo‘q', 300);
       const ip = safeText(payload.ip || 'Noma’lum', 80);
+      const device = safeText(payload.device || '', 120);
       const rows = [
         { label: 'Kiritilgan login', value: `@${login}` },
         { label: 'Hisob egasi', value: sanatoriumName ? `${userName} (${sanatoriumName})` : userName },
         { label: 'Aloqa telefoni', value: phone },
         { label: 'Izoh', value: note },
-        { label: 'IP manzil', value: ip },
+        { label: 'IP / Qurilma', value: device ? `${ip} · ${device}` : ip },
         { label: 'Vaqt', value: nowStr },
       ];
       return {
@@ -97,11 +98,11 @@ export function formatAdminAlert(topic: string, payload: Record<string, any> = {
         badge: 'PAROL TIKLASH SO‘ROVI',
         subject: `Sihhat.uz — Hamkor parolni tiklash so‘rovi (@${login})`,
         headline: 'Hamkor parolni tiklashni so‘radi',
-        summary: `Hamkorlar panelining kirish sahifasida «Parolni unutdingizmi?» tugmasi bosildi. Xodim hisobini tekshirib, vaqtinchalik parol bering.`,
+        summary: `Hamkorlar panelining kirish sahifasida «Parolni unutdingizmi?» arizasi yuborildi. Superadmin panelidagi «Parol tiklash arizalari» bo‘limidan hisobni tekshirib, yangi parol o‘rnating.`,
         rows,
         telegramText: `🔐 Hamkor parolini tiklash so‘rovi!\n\n${rows.map(r => `${r.label}: ${r.value}`).join('\n')}`,
-        siteSection: 'staff',
-        siteLabel: '🖥 Xodimlar bo‘limini ochish',
+        siteSection: 'password-resets',
+        siteLabel: '🔐 Parol tiklash arizalarini ochish',
       };
     }
 

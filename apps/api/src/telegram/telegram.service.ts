@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { CONFIG, type Config } from '../common/config';
 import { formatAdminAlert, URGENT_TELEGRAM_TOPICS } from '../common/admin-alerts';
@@ -8,6 +8,7 @@ import { AppError, fail, parse, uuid } from '../common/errors';
 import { scope } from '../auth/permissions';
 import { EngagementService } from '../engagement/engagement.service';
 import { BookingService } from '../bookings/booking.service';
+import { NotificationRulesService } from '../outbox/notification-rules.service';
 import { TelegramClient, TelegramError, type Button } from './client';
 import { TelegramLinkService } from './link.service';
 import { TelegramViews, type BotContext, type BotPage } from './views';
@@ -32,7 +33,8 @@ export class TelegramService {
   constructor(@Inject(Db) readonly db: Db, @Inject(CONFIG) readonly config: Config,
     @Inject(TelegramClient) readonly client: TelegramClient, @Inject(TelegramLinkService) readonly links: TelegramLinkService,
     @Inject(TelegramViews) readonly views: TelegramViews, @Inject(EngagementService) readonly engagement: EngagementService,
-    @Inject(BookingService) readonly bookings: BookingService) {}
+    @Inject(BookingService) readonly bookings: BookingService,
+    @Optional() @Inject(NotificationRulesService) readonly notificationRules?: NotificationRulesService) {}
   async identity() {
     const info = await this.client.call<{ id: number; username: string; is_bot: boolean }>('getMe');
     if (!info.is_bot || String(info.id) !== this.client.botId && this.config.NODE_ENV !== 'test') throw new TelegramError(401);
@@ -255,7 +257,7 @@ export class TelegramService {
       case 'disconnectask': return this.views.page('Botni hisobingizdan uzasizmi?\nTelegramdagi bildirishnomalar to‘xtaydi. Keyin saytdan qayta ulashingiz mumkin.', [[b('🔌 Ha, uzish', 'disconnect')]], 'settings');
       case 'disconnect': await this.links.disconnect(ctx.actor); return this.unlinked();
       case 'site': {
-        if (!['dashboard', 'profile', 'bookings', 'inventory', 'payments', 'payouts', 'billing', 'staff', 'sanatoriums', 'partner-registrations', 'refunds', 'messages', 'reconciliation'].includes(id)) fail('BUTTON_INVALID', 'Bo‘limni tanlang.', 422);
+        if (!['dashboard', 'profile', 'bookings', 'inventory', 'payments', 'payouts', 'billing', 'staff', 'sanatoriums', 'partner-registrations', 'password-resets', 'refunds', 'messages', 'reconciliation'].includes(id)) fail('BUTTON_INVALID', 'Bo‘limni tanlang.', 422);
         const button = this.views.site(ctx, id);
         if (button.url) return this.views.page('Saytdagi hisobingiz orqali davom eting.', [[button]]);
         const base = ctx.actor.kind === 'SUPERADMIN' ? this.config.TELEGRAM_ADMIN_URL : this.config.TELEGRAM_PARTNER_URL;
@@ -417,6 +419,9 @@ export class TelegramService {
           await this.db.notificationDelivery.update({ where: { id: row.id }, data: { status: 'CANCELLED', leaseUntil: null } }); continue;
         }
         const actor = await this.links.actor(account.userId), payload = row.payload as any, topic = String(payload.topic || '');
+        if (topic && this.notificationRules && !(await this.notificationRules.isChannelEnabled(topic, 'TELEGRAM'))) {
+          await this.db.notificationDelivery.update({ where: { id: row.id }, data: { status: 'CANCELLED', leaseUntil: null, lastError: 'DISABLED_BY_SUPERADMIN' } }); continue;
+        }
         const urgent = URGENT_TELEGRAM_TOPICS.has(topic);
         const hour = localHour();
         if (!urgent && account.quietHours && (hour >= 22 || hour < 7)) {
@@ -450,19 +455,29 @@ export class TelegramService {
   async schedule(now = new Date()) {
     if (!this.client.enabled) return;
     const day = localDate(now), hour = localHour(now);
-    const accounts = await this.db.telegramAccount.findMany({ where: { notificationsEnabled: true, blockedAt: null } });
-    for (const account of accounts) {
-      try {
-        const actor = await this.links.actor(account.userId), ctx = { actor, account };
-        if (account.dailyDigest && hour >= account.digestHour && hour < 22 && this.views.has(ctx, 'bookings.read')) await this.scheduled(`daily:${account.id}:${day}`, 'telegram.daily', { recipient_ids: [account.userId], date: day });
-      } catch { /* A revoked membership is checked again before every delivery. */ }
+    const dailyAllowed = this.notificationRules
+      ? await this.notificationRules.isChannelEnabled('telegram.daily', 'TELEGRAM')
+      : true;
+    if (dailyAllowed) {
+      const accounts = await this.db.telegramAccount.findMany({ where: { notificationsEnabled: true, blockedAt: null } });
+      for (const account of accounts) {
+        try {
+          const actor = await this.links.actor(account.userId), ctx = { actor, account };
+          if (account.dailyDigest && hour >= account.digestHour && hour < 22 && this.views.has(ctx, 'bookings.read')) await this.scheduled(`daily:${account.id}:${day}`, 'telegram.daily', { recipient_ids: [account.userId], date: day });
+        } catch { /* A revoked membership is checked again before every delivery. */ }
+      }
     }
-    const subscriptions = await this.db.subscription.findMany({ where: { status: { in: ['ACTIVE', 'TRIAL', 'PAST_DUE'] }, endsAt: { gte: new Date(day), lt: new Date(plusDays(day, 4)) } } });
-    for (const subscription of subscriptions) {
-      const days = Math.ceil((Date.parse(subscription.endsAt.toISOString().slice(0, 10)) - Date.parse(day)) / 86400000);
-      if (![0, 1, 3].includes(days)) continue;
-      const recipients = await this.db.membership.findMany({ where: { sanatoriumId: subscription.sanatoriumId, role: 'DIRECTOR', status: 'ACTIVE' }, select: { userId: true } });
-      await this.scheduled(`subscription:${subscription.id}:${day}`, 'subscription.expiring', { sanatorium_id: subscription.sanatoriumId, recipient_ids: recipients.map(r => r.userId), days_left: days });
+    const subExpiringRule = this.notificationRules
+      ? await this.notificationRules.getEffectiveRule('subscription.expiring')
+      : null;
+    if (!subExpiringRule || subExpiringRule.enabled) {
+      const subscriptions = await this.db.subscription.findMany({ where: { status: { in: ['ACTIVE', 'TRIAL', 'PAST_DUE'] }, endsAt: { gte: new Date(day), lt: new Date(plusDays(day, 4)) } } });
+      for (const subscription of subscriptions) {
+        const days = Math.ceil((Date.parse(subscription.endsAt.toISOString().slice(0, 10)) - Date.parse(day)) / 86400000);
+        if (![0, 1, 3].includes(days)) continue;
+        const recipients = await this.db.membership.findMany({ where: { sanatoriumId: subscription.sanatoriumId, role: 'DIRECTOR', status: 'ACTIVE' }, select: { userId: true } });
+        await this.scheduled(`subscription:${subscription.id}:${day}`, 'subscription.expiring', { sanatorium_id: subscription.sanatoriumId, recipient_ids: recipients.map(r => r.userId), days_left: days });
+      }
     }
     await this.db.telegramLinkRequest.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - 86400000) } } });
     await this.db.telegramInbound.deleteMany({ where: { status: { in: ['COMPLETED', 'FAILED'] }, createdAt: { lt: new Date(Date.now() - 7 * 86400000) } } });

@@ -27,7 +27,7 @@ export class AuthController {
     return this.web(res, await this.auth.login(body, meta.rateLimitIp, meta.userAgent ?? '', meta));
   }
   @Public() @Post('partner-forgot-password') @ApiOperation({ summary: 'Hamkor parolni tiklash so‘rovi' }) @ApiBody({ schema: apiSchema(partnerForgotPasswordInput) })
-  partnerForgotPassword(@Body() body: unknown, @Req() req: Request) { return this.auth.partnerForgotPassword(body, req.ip ?? 'unknown'); }
+  partnerForgotPassword(@Body() body: unknown, @Req() req: Request) { return this.auth.partnerForgotPassword(body, extractRequestMeta(req, 'WEB')); }
   @Public() @Post('customer/otp/request') @ApiBody({ schema: apiSchema(otpRequestInput) })
   requestOtp(@Body() body: unknown, @Req() req: Request) { return this.auth.requestOtp(body, req.ip ?? 'unknown'); }
   @Public() @Post('customer/otp/verify') @ApiBody({ schema: apiSchema(otpVerifyInput) })

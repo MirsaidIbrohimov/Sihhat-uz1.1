@@ -655,6 +655,23 @@ export function RoleGuide() {
           },
         ]
       : []),
+    ...(ctx.admin
+      ? [
+          {
+            category: "staff",
+            categoryLabel: "Jamoa",
+            title: "Parol tiklash arizalari",
+            icon: <KeyRound size={22} />,
+            text: "Hamkorlar kirish sahifasida «Parolni unutdingizmi?» tugmasini bosganda yuborilgan arizalarni ko‘rib chiqish va yangi parol o‘rnatish.",
+            steps: [
+              "«Kutilmoqda» tabida yangi kelgan so‘rovlarni, login va aloqa telefonini tekshiring.",
+              "«Parolni tiklash» orqali yangi parol (yoki avtomatik kuchli parol) o‘rnating va eski sessiyalarni yoping.",
+              "Shubhali yoki noto‘g‘ri so‘rovlarni izoh bilan «Rad etish» orqali yoping.",
+            ],
+            section: "password-resets",
+          },
+        ]
+      : []),
     {
       category: "communication",
       categoryLabel: "Aloqa",

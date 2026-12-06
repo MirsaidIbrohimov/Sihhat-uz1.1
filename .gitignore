@@ -22,6 +22,10 @@ apps/mobile/.flutter-plugins-dependencies
 apps/mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 apps/mobile/build/
 apps/mobile/android/local.properties
+apps/partner-android/build/
+apps/partner-android/app/build/
+apps/partner-android/local.properties
+apps/partner-android/.kotlin/
 *.jks
 *.keystore
 *.p12

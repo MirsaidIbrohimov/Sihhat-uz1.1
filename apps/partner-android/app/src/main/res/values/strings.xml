@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sihhat Hamkor</string>
+    <string name="loading_subtitle">sihhat.uz/hamkorlar yuklanmoqda…</string>
+    <string name="offline_title">Internet aloqasi uzildi</string>
+    <string name="offline_message">sihhat.uz/hamkorlar paneliga ulanib bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.</string>
+    <string name="retry_action">Qayta urinish</string>
+    <string name="home_action">Hamkorlar paneliga qaytish</string>
+    <string name="press_back_again">Chiqish uchun yana bir marta bosing</string>
+    <string name="download_started">Yuklab olinmoqda: %1$s</string>
+    <string name="download_saved">Fayl Downloads papkasiga saqlandi: %1$s</string>
+    <string name="download_failed">Faylni yuklab bo‘lmadi. Qayta urinib ko‘ring.</string>
+    <string name="ssl_error_message">Xavfsiz HTTPS ulanish tasdiqlanmadi. Tarmoq yoki qurilma sanasini tekshiring.</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_confirm">Tasdiqlash</string>
+    <string name="dialog_cancel">Bekor qilish</string>
+    <string name="close_preview">Yopish</string>
+</resources>

@@ -7,6 +7,7 @@ export {
   QuickAccountProfileModal,
 } from "./governance";
 export { PartnerRegistrations } from "./partner-registration";
+export { PasswordResets } from "./password-resets";
 export { Inventory, Bookings, Payments } from "./operations";
 export { Finance, Billing } from "./financial";
 export {
@@ -17,3 +18,4 @@ export {
   Reconciliation,
   Notifications,
 } from "./communication";
+export { NotificationRules } from "./notification-rules";

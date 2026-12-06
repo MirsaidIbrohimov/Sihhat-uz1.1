@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import { Db, audit, emit, lock } from '../common/db';
 import { fail, parse, uuid, version, reason, pageQuery, paged, positiveMoney } from '../common/errors';
@@ -7,6 +7,7 @@ import { normalizeIp } from '../common/request-meta';
 import { withMapLocation } from '../sanatoriums/maps';
 import { AuthService, optionalEmailSchema, passwordSchema, phoneSchema, type AuthRequestMeta } from './auth.service';
 import { EmailService } from './email';
+import { NotificationRulesService } from '../outbox/notification-rules.service';
 import { allocateUserPublicId, resolveUserPublicId } from './public-id.util';
 import { Actor, DIRECTOR, requirePlatform } from './permissions';
 
@@ -109,6 +110,7 @@ export class PartnerRegistrationService {
     @Inject(Db) readonly db: Db,
     @Inject(AuthService) readonly auth: AuthService,
     @Inject(EmailService) readonly email: EmailService,
+    @Optional() @Inject(NotificationRulesService) private readonly notificationRules?: NotificationRulesService,
   ) {}
 
   async checkAvailability(query: unknown, rateLimitIp: string) {
@@ -356,7 +358,10 @@ export class PartnerRegistrationService {
       };
 
       const ev = await emit(tx, 'partner.registration_submitted', alertPayload);
-      if (adminIds.length && ev?.id && (tx as any).notificationDelivery?.createMany) {
+      const allowSubmittedInApp = this.notificationRules
+        ? await this.notificationRules.isChannelEnabled('partner.registration_submitted', 'IN_APP', tx)
+        : true;
+      if (allowSubmittedInApp && adminIds.length && ev?.id && (tx as any).notificationDelivery?.createMany) {
         const now = new Date();
         await (tx as any).notificationDelivery.createMany({
           data: adminIds.map((userId) => ({
@@ -651,7 +656,10 @@ export class PartnerRegistrationService {
         email: user.email,
       };
       const ev = await emit(tx, 'partner.registration_approved', welcomePayload);
-      if (ev?.id && (tx as any).notificationDelivery?.createMany) {
+      const allowApprovedInApp = this.notificationRules
+        ? await this.notificationRules.isChannelEnabled('partner.registration_approved', 'IN_APP', tx)
+        : true;
+      if (allowApprovedInApp && ev?.id && (tx as any).notificationDelivery?.createMany) {
         await (tx as any).notificationDelivery.createMany({
           data: [
             {
@@ -686,15 +694,20 @@ export class PartnerRegistrationService {
       };
     });
 
-    const emailStatus = await this.email.sendPartnerAccountApproved({
-      id: outcome.registration.id,
-      email: outcome.registration.email,
-      applicantName: outcome.registration.applicantName,
-      username: outcome.registration.username,
-      publicId: resolveUserPublicId(outcome.user),
-      sanatoriumName: outcome.sanatorium.name,
-      region: outcome.registration.region,
-    });
+    const allowApprovedEmail = this.notificationRules
+      ? await this.notificationRules.isChannelEnabled('partner.registration_approved', 'EMAIL')
+      : true;
+    const emailStatus = allowApprovedEmail
+      ? await this.email.sendPartnerAccountApproved({
+          id: outcome.registration.id,
+          email: outcome.registration.email,
+          applicantName: outcome.registration.applicantName,
+          username: outcome.registration.username,
+          publicId: resolveUserPublicId(outcome.user),
+          sanatoriumName: outcome.sanatorium.name,
+          region: outcome.registration.region,
+        })
+      : 'SKIPPED';
 
     return {
       success: true,
@@ -737,14 +750,19 @@ export class PartnerRegistrationService {
       return next;
     });
 
-    const emailStatus = await this.email.sendPartnerAccountRejected({
-      id: updated.id,
-      email: updated.email,
-      applicantName: updated.applicantName,
-      username: updated.username,
-      sanatoriumName: updated.sanatoriumName,
-      reason: input.reason,
-    });
+    const allowRejectedEmail = this.notificationRules
+      ? await this.notificationRules.isChannelEnabled('partner.registration_rejected', 'EMAIL')
+      : true;
+    const emailStatus = allowRejectedEmail
+      ? await this.email.sendPartnerAccountRejected({
+          id: updated.id,
+          email: updated.email,
+          applicantName: updated.applicantName,
+          username: updated.username,
+          sanatoriumName: updated.sanatoriumName,
+          reason: input.reason,
+        })
+      : 'SKIPPED';
 
     return {
       success: true,

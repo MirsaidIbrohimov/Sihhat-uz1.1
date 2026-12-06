@@ -1875,6 +1875,13 @@ export function Staff() {
   const filters = useSavedFilters("staff", { status: "", role: "" });
   const [search, setSearch] = useState(""),
     [q, setQ] = useState("");
+  const pendingResets = useRemote(
+    ctx.admin ? "/superadmin/password-resets?status=PENDING&limit=1" : null,
+    ctx.epoch,
+  );
+  const pendingResetCount = Number(
+    pendingResets.data?.pending_count ?? pendingResets.data?.total ?? 0,
+  );
   function invite(director = false) {
     ctx.form({
       title: director ? "Direktor tayinlash" : "Xodim taklif qilish",
@@ -2051,6 +2058,23 @@ export function Staff() {
           </>
         )}
       </PageHeading>
+      {ctx.admin && pendingResetCount > 0 && (
+        <div className="pending-reg-banner" role="status">
+          <div>
+            <strong>{pendingResetCount} ta parolni tiklash arizasi ko‘rib chiqilishini kutmoqda</strong>
+            <p className="muted" style={{ margin: "4px 0 0" }}>
+              Hamkorlar panelining «Parolni unutdingizmi?» oynasidan yuborilgan so‘rovlarni tekshirib, yangi parol o‘rnatishingiz mumkin.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => ctx.go("password-resets")}
+          >
+            Parol tiklash arizalarini ko‘rish ({pendingResetCount}) →
+          </button>
+        </div>
+      )}
       {credentials && (
         <div className="alert-note">
           <strong>

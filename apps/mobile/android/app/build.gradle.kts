@@ -8,13 +8,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val dartDefines = (project.findProperty("dart-defines") as? String).orEmpty()
-    .split(',').filter { it.isNotBlank() }
-    .mapNotNull { runCatching { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }.getOrNull() }
-val isPartnerApp = dartDefines.any { it == "APP_FLAVOR=partner" }
-
 // Apply Google Services automatically once google-services.json is placed in apps/mobile/android/app/.
-if (file("google-services.json").exists() && !isPartnerApp) {
+if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -61,9 +56,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = if (isPartnerApp) "uz.sihhat.partner" else "uz.sihhat.sihhat_mobile"
-        manifestPlaceholders["appName"] = if (isPartnerApp) "Sihhat Hamkor" else "Sihhat.uz"
-        manifestPlaceholders["deeplinkHost"] = if (isPartnerApp) "partner-return" else "payment-return"
+        applicationId = "uz.sihhat.sihhat_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

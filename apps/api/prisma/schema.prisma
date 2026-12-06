@@ -123,6 +123,35 @@ model PartnerRegistration {
   @@index([email])
 }
 
+model PasswordResetRequest {
+  id String @id @default(uuid()) @db.Uuid
+  status String @default("PENDING")
+  attemptedLogin String
+  contactPhone String?
+  note String?
+  userFound Boolean @default(false)
+  userId String? @db.Uuid
+  userPublicId Int?
+  userName String?
+  userLogin String?
+  userEmail String?
+  userPhone String?
+  userRole String?
+  sanatoriumId String? @db.Uuid
+  sanatoriumName String?
+  submittedIp String?
+  submittedDevice String?
+  reviewedBy String? @db.Uuid
+  reviewedAt DateTime?
+  decisionReason String?
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt])
+  @@index([userId, status])
+  @@index([attemptedLogin])
+}
+
 model OtpChallenge {
   id String @id @default(uuid()) @db.Uuid
   phone String
@@ -662,6 +691,18 @@ model NotificationDelivery {
   lastError String?
   @@unique([eventId, userId, channel])
   @@index([channel, status, availableAt])
+}
+
+model NotificationRule {
+  topic String @id
+  enabled Boolean @default(true)
+  inAppEnabled Boolean @default(true)
+  pushEnabled Boolean @default(true)
+  telegramEnabled Boolean @default(true)
+  emailEnabled Boolean @default(true)
+  updatedBy String? @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model DevicePushToken {

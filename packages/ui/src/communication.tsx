@@ -21,6 +21,7 @@ import {
   Plus,
   Search,
   Send,
+  SlidersHorizontal,
   Smartphone,
   SquarePen,
   Star,
@@ -5004,6 +5005,8 @@ const auditLabels: Record<string, string> = {
   "auth.other_sessions_revoked": "Boshqa qurilmalar yopildi",
   "auth.bruteforce_alert": "Ko‘p xato parol urinishi",
   "auth.partner_forgot_password": "Parol tiklash so‘rovi",
+  "partner.password_reset_resolved": "Parol tiklash arizasi bajarildi",
+  "partner.password_reset_rejected": "Parol tiklash arizasi rad etildi",
   "account.profile_updated": "Shaxsiy profil yangilandi",
   "account.phone_changed": "Telefon raqami o‘zgartirildi",
   "sanatorium.created": "Sanatoriya yaratildi",
@@ -5065,6 +5068,9 @@ const auditLabels: Record<string, string> = {
   "inventory.block_released": "Xona ta’mirdan ochildi",
   "pricing.rate_plan_created": "Tarif rejasi yaratildi",
   "pricing.rate_plan_updated": "Tarif rejasi yangilandi",
+  "notification_rule.updated": "Xabar yuborish qoidasi o‘zgartirildi",
+  "notification_rule.bulk_updated": "Xabar qoidalari ommaviy yangilandi",
+  "notification_rule.reset": "Xabar qoidalari standart holatga qaytarildi",
 };
 function formatAuditDetail(r: Row): string {
   const after = (r.after && typeof r.after === "object" ? r.after : {}) as Record<string, any>;
@@ -5095,6 +5101,15 @@ function formatAuditDetail(r: Row): string {
       after.ip ? `IP: ${after.ip}` : null,
     ].filter(Boolean);
     return parts.join(" · ") || "Parolni tiklash so‘rovi";
+  }
+  if (r.action === "partner.password_reset_resolved" || r.action === "partner.password_reset_rejected") {
+    const parts = [
+      after.user_login ? `@${after.user_login}` : after.attempted_login ? `@${after.attempted_login}` : null,
+      after.user_name,
+      after.sanatorium_name,
+      after.reason,
+    ].filter(Boolean);
+    return parts.join(" · ") || "Parol tiklash arizasi";
   }
   if (r.action === "auth.other_sessions_revoked" || r.action === "staff.sessions_revoked" || r.action === "customer.sessions_revoked") {
     const count = after.count ?? after.revoked_count;
@@ -5132,6 +5147,19 @@ function formatAuditDetail(r: Row): string {
   if (r.action === "support.assigned" || r.action === "support.unassigned") {
     const parts = [after.assigned_to_name, after.sanatorium_name, after.note].filter(Boolean);
     return parts.join(" · ") || "Yordam murojaati";
+  }
+  if (r.action === "notification_rule.updated") {
+    const state = after.enabled === false ? "O‘chirildi" : "Yoqildi";
+    return [after.title || after.topic || r.entityId, state].filter(Boolean).join(" · ");
+  }
+  if (r.action === "notification_rule.bulk_updated") {
+    const state = after.enabled === false ? "O‘chirildi" : after.enabled === true ? "Yoqildi" : "Yangilandi";
+    return [after.category || "Barcha bo‘limlar", after.count ? `${after.count} ta holat` : null, state].filter(Boolean).join(" · ");
+  }
+  if (r.action === "notification_rule.reset") {
+    return after.category && after.category !== "all"
+      ? `${after.category} bo‘limi standart holatga qaytarildi`
+      : "Barcha bildirishnoma qoidalari standart holatga qaytarildi";
   }
   if (r.action === "account.profile_updated" || r.action === "staff.profile_updated" || r.action === "customer.profile_updated") {
     const parts = [
@@ -5506,6 +5534,7 @@ export function Notifications() {
     "refund.requested": "Pul qaytarish so‘rovi",
     "refund.succeeded": "Pul qaytarildi",
     "partner.password_reset_requested": "Hamkor parolini tiklash so‘rovi",
+    "partner.password_reset_resolved": "Hisobingiz paroli tiklandi",
     "partner.registration_submitted": "Yangi sanatoriya hamkor arizasi",
     "partner.registration_approved": "Hamkor hisobingiz tasdiqlandi",
     "auth.bruteforce_alert": "Xavfsizlik: 1 soatda 5+ xato parol urinishi",
@@ -5550,21 +5579,33 @@ export function Notifications() {
         title="Bildirishnomalar"
         subtitle="Sizga tegishli platforma hodisalari."
       >
-        <button
-          className="button secondary"
-          onClick={() =>
-            action(
-              "Barchasini o‘qilgan deb belgilash",
-              "/notifications/read-all",
-              {},
-              [],
-              "POST",
-            )
-          }
-        >
-          <CheckCheck size={17} style={{ marginRight: 6 }} />
-          Barchasini o‘qish
-        </button>
+        <div className="toolbar">
+          {ctx.admin && (
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => ctx.go("notification-rules")}
+            >
+              <SlidersHorizontal size={16} style={{ marginRight: 6 }} />
+              Xabarlar nazorati
+            </button>
+          )}
+          <button
+            className="button secondary"
+            onClick={() =>
+              action(
+                "Barchasini o‘qilgan deb belgilash",
+                "/notifications/read-all",
+                {},
+                [],
+                "POST",
+              )
+            }
+          >
+            <CheckCheck size={17} style={{ marginRight: 6 }} />
+            Barchasini o‘qish
+          </button>
+        </div>
       </PageHeading>
 
       {selected && (
@@ -5780,6 +5821,18 @@ export function Notifications() {
                   }}
                 >
                   Hamkor arizalarini ochish →
+                </button>
+              )}
+              {ctx.admin && selected.payload?.topic === "partner.password_reset_requested" && (
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => {
+                    setSelected(null);
+                    ctx.go("password-resets");
+                  }}
+                >
+                  Parol tiklash arizalarini ochish →
                 </button>
               )}
               <button

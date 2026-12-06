@@ -510,6 +510,20 @@ export class StaffService {
       if (!sanatoriumId) sanatoriumId = (await tx.membership.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } }))?.sanatoriumId;
       await tx.user.update({ where: { id: userId }, data: { passwordHash: encoded, mustChangePassword: false } });
       await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (typeof (tx as any).passwordResetRequest?.updateMany === 'function') {
+        await tx.passwordResetRequest.updateMany({
+          where: { userId, status: 'PENDING' },
+          data: {
+            status: 'RESOLVED',
+            reviewedBy: actor.id,
+            reviewedAt: new Date(),
+            decisionReason: partner
+              ? 'Direktor tomonidan Jamoa bo‘limidan parol tiklandi'
+              : 'Superadmin tomonidan Jamoa bo‘limidan parol tiklandi',
+            version: { increment: 1 },
+          },
+        });
+      }
       await audit(tx, actor.id, 'staff.password_reset', userId, sanatoriumId); return { success: true };
     });
   }
@@ -1340,6 +1354,7 @@ export class StaffService {
       await tx.surveyResponse.deleteMany({ where: { userId: { in: ids } } });
       await tx.telegramAccount.deleteMany({ where: { userId: { in: ids } } });
       await tx.telegramLinkRequest.deleteMany({ where: { userId: { in: ids } } });
+      await (tx as any).passwordResetRequest?.deleteMany?.({ where: { userId: { in: ids } } });
 
       const userTickets = await tx.supportTicket.findMany({ where: { userId: { in: ids } }, select: { id: true } });
       const ticketIds = userTickets.map(t => t.id);

@@ -9,6 +9,7 @@ import { aiInput } from '../ai/ai.service';
 import { articleInput, articleUpdate } from '../catalog/home.service';
 import { updateInput } from '../telegram/types';
 import { adInput, adUpdateInput } from '../billing/ad-input';
+import { notificationRuleBulkInput, notificationRuleResetInput, notificationRuleUpdateInput } from '../outbox/notification-rules.service';
 
 const str={type:'string'},id={type:'string',format:'uuid'},integer={type:'integer'},boolean={type:'boolean'},timestamp={type:'string',format:'date-time'},date={type:'string',format:'date'},money={type:'string',pattern:'^(0|[1-9][0-9]*)$',description:'UZS, tiyin. Integer string.'};
 const array=(items:any)=>({type:'array',items});
@@ -20,7 +21,7 @@ const ref=(name:string)=>({$ref:`#/components/schemas/${name}`});
 const page=(items:any)=>obj({data:array(items),total:integer,page:integer,limit:integer,pages:integer});
 const query=(name:string,schema:any,required=false)=>({name,in:'query',required,schema});
 const pagination=[query('page',{...integer,minimum:1,default:1}),query('limit',{...integer,minimum:1,maximum:100,default:20})];
-const pagedPaths=['/partner/sanatoriums','/superadmin/sanatoriums','/partner/staff','/superadmin/staff','/partner/bookings','/customer/bookings','/superadmin/bookings','/catalog/sanatoriums','/partner/payments','/superadmin/payments','/superadmin/audit','/partner/audit','/auth/login-history','/superadmin/auth-events','/partner/auth-events','/superadmin/partner-registrations','/superadmin/refunds','/partner/payouts','/superadmin/payouts','/partner/invoices','/superadmin/invoices','/partner/reviews','/messages'];
+const pagedPaths=['/partner/sanatoriums','/superadmin/sanatoriums','/partner/staff','/superadmin/staff','/partner/bookings','/customer/bookings','/superadmin/bookings','/catalog/sanatoriums','/partner/payments','/superadmin/payments','/superadmin/audit','/partner/audit','/auth/login-history','/superadmin/auth-events','/partner/auth-events','/superadmin/partner-registrations','/superadmin/password-resets','/superadmin/refunds','/partner/payouts','/superadmin/payouts','/partner/invoices','/superadmin/invoices','/partner/reviews','/messages'];
 const tenantFilteredPaths=['/partner/staff','/superadmin/staff','/partner/bookings','/customer/bookings','/superadmin/bookings','/partner/payments','/superadmin/payments','/partner/payouts','/superadmin/payouts','/partner/invoices','/superadmin/invoices','/partner/reviews','/superadmin/auth-events','/partner/auth-events','/superadmin/audit','/partner/audit'];
 export function enrichOpenApi(document:OpenAPIObject){
   document.components??={};document.components.schemas??={};document.components.securitySchemes??={};
@@ -119,6 +120,9 @@ export function enrichOpenApi(document:OpenAPIObject){
     '/payments/payme':obj({jsonrpc:{type:'string',enum:['2.0']},id:{oneOf:[str,{type:'number'}]},method:{type:'string',enum:['CheckPerformTransaction','CreateTransaction','PerformTransaction','CancelTransaction','CheckTransaction','GetStatement','SetFiscalData']},params:{type:'object',additionalProperties:true}},['method','params']),
     '/telegram/link':obj({}),'/telegram/disconnect':obj({}),'/telegram/link/{id}/confirm':obj({telegram_user_id:{...str,pattern:'^[1-9][0-9]{0,19}$'}}),'/telegram/webhook':apiSchema(updateInput),
     '/superadmin/app-version/announce':obj({},[]),
+    '/superadmin/notification-rules':apiSchema(notificationRuleUpdateInput),
+    '/superadmin/notification-rules/bulk':apiSchema(notificationRuleBulkInput),
+    '/superadmin/notification-rules/reset':apiSchema(notificationRuleResetInput),
   };
   for(const[path,item]of Object.entries(document.paths))for(const method of ['get','post','patch','put','delete'] as const){const operation=(item as any)[method];if(!operation)continue;
     const isPublic=path.startsWith('/health/')||path.startsWith('/catalog/')||['/mobile/app-version','/auth/staff/login','/auth/partner-forgot-password','/auth/partner-register','/auth/partner-register/availability','/auth/customer/otp/request','/auth/customer/otp/verify','/telegram/webhook','/payments/tezcheck'].includes(path);
@@ -146,6 +150,7 @@ export function enrichOpenApi(document:OpenAPIObject){
       if(path==='/partner/staff/login-availability')addParameters([query('login',{...str,maxLength:128}),query('email',{...str,maxLength:128}),query('exclude_user_id',id)]);
       if(path==='/auth/partner-register/availability')addParameters([query('username',{...str,maxLength:128}),query('email',{...str,maxLength:128})]);
       if(path==='/superadmin/partner-registrations')addParameters([query('status',{...str,enum:['PENDING','APPROVED','REJECTED']}),query('q',{...str,maxLength:120})]);
+      if(path==='/superadmin/password-resets')addParameters([query('status',{...str,enum:['PENDING','RESOLVED','REJECTED']}),query('q',{...str,maxLength:120})]);
       if(path==='/auth/login-history')addParameters([query('event_type',{...str,enum:['LOGIN','LOGOUT','SESSION_REVOKED','SESSION_EXPIRED']})]);
       if(path==='/auth/quick-lookup')addParameters([query('q',{...str,minLength:1,maxLength:120},true),query('sanatorium_id',id),query('limit',{...integer,minimum:1,maximum:20,default:10})]);
       if(['/superadmin/audit','/partner/audit'].includes(path))addParameters([query('action',{...str,maxLength:100}),query('q',{...str,maxLength:120}),query('from',date),query('to',date)]);

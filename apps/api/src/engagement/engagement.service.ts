@@ -6,6 +6,7 @@ import { Actor,scope,tenantIds,requirePlatform } from '../auth/permissions';
 import { EmailService } from '../auth/email';
 import { FcmService, maskPushToken } from '../outbox/fcm.service';
 import { ENSURE_DEVICE_PUSH_TOKEN_SQL } from '../outbox/outbox.service';
+import { NotificationRulesService } from '../outbox/notification-rules.service';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -15,6 +16,7 @@ export class EngagementService implements OnModuleInit {
     @Inject(Db) readonly db: Db,
     @Optional() @Inject(EmailService) private readonly email?: EmailService,
     @Optional() @Inject(FcmService) private readonly fcm?: FcmService,
+    @Optional() @Inject(NotificationRulesService) private readonly notificationRules?: NotificationRulesService,
   ) {}
 
   private extractDeliverableEmail(value?: string | null): string | null {
@@ -160,7 +162,10 @@ export class EngagementService implements OnModuleInit {
         await tx.messageRecipient.createMany({data:ids.map(userId=>({messageId:m.id,userId}))});
       }
       const ev=await emit(tx,'message.created',{message_id:m.id,title:i.title,body:i.body,kind:i.kind,recipient_ids:ids});
-      if(ids.length&&ev?.id&&(tx as any).notificationDelivery?.createMany){
+      const allowInApp = this.notificationRules
+        ? await this.notificationRules.isChannelEnabled('message.created', 'IN_APP', tx)
+        : true;
+      if(allowInApp&&ids.length&&ev?.id&&(tx as any).notificationDelivery?.createMany){
         const now=new Date();
         await (tx as any).notificationDelivery.createMany({
           data:ids.map(userId=>({
@@ -489,9 +494,12 @@ export class EngagementService implements OnModuleInit {
     let repairedDeliveries = 0;
     let syncedReads = 0;
     const now = new Date();
+    const allowInAppRepair = this.notificationRules
+      ? await this.notificationRules.isChannelEnabled('message.created', 'IN_APP')
+      : true;
     for (const r of receipts) {
       const existingInApp = inAppByUser.get(r.userId);
-      if (!existingInApp && event?.id && this.db.notificationDelivery?.upsert) {
+      if (!existingInApp && allowInAppRepair && event?.id && this.db.notificationDelivery?.upsert) {
         const created = await this.db.notificationDelivery.upsert({
           where: { eventId_userId_channel: { eventId: event.id, userId: r.userId, channel: 'IN_APP' } },
           create: {
@@ -909,7 +917,10 @@ export class EngagementService implements OnModuleInit {
           recipient_ids: notifyRecipientIds,
         };
         const ev = await emit(tx, 'support.assigned', payload);
-        if (ev?.id && (tx as any).notificationDelivery?.createMany) {
+        const allowAssignInApp = this.notificationRules
+          ? await this.notificationRules.isChannelEnabled('support.assigned', 'IN_APP', tx)
+          : true;
+        if (allowAssignInApp && ev?.id && (tx as any).notificationDelivery?.createMany) {
           await (tx as any).notificationDelivery.createMany({
             data: notifyRecipientIds.map(userId => ({
               eventId: ev.id,
@@ -926,15 +937,20 @@ export class EngagementService implements OnModuleInit {
     });
 
     if (assignedUser) {
-      await this.notifyUserSupportReply({
-        id: `${id}-assign-${now.getTime()}`,
-        email: assignedUser.email ?? assignedUser.login,
-        recipientName: assignedUser.name,
-        ticketTitle: existing.title,
-        messageText: i.note
-          ? `Superadmin ushbu mijoz murojaatini sizga biriktirdi. Izoh: ${i.note}`
-          : 'Superadmin ushbu mijoz murojaatini sizga biriktirdi. Iltimos, Hamkorlar panelining «Yordam va jonli chat» bo‘limida javob bering.',
-      });
+      const allowAssignEmail = this.notificationRules
+        ? await this.notificationRules.isChannelEnabled('support.assigned', 'EMAIL')
+        : true;
+      if (allowAssignEmail) {
+        await this.notifyUserSupportReply({
+          id: `${id}-assign-${now.getTime()}`,
+          email: assignedUser.email ?? assignedUser.login,
+          recipientName: assignedUser.name,
+          ticketTitle: existing.title,
+          messageText: i.note
+            ? `Superadmin ushbu mijoz murojaatini sizga biriktirdi. Izoh: ${i.note}`
+            : 'Superadmin ushbu mijoz murojaatini sizga biriktirdi. Iltimos, Hamkorlar panelining «Yordam va jonli chat» bo‘limida javob bering.',
+        });
+      }
     }
 
     return this.ticketGet(actor, id);
@@ -1419,14 +1435,19 @@ export class EngagementService implements OnModuleInit {
     };
     const msg = await (key?this.db.idempotent(actor.id,'support.reply',key,{id,...i},run):this.db.atomic(run));
     if (createdInThisCall && actor.kind !== 'CUSTOMER' && t.userId !== actor.id) {
-      await this.notifyUserSupportReply({
-        id: msg.id,
-        email: t.sender?.email ?? t.sender?.login,
-        recipientName: t.sender?.name,
-        ticketTitle: t.title,
-        messageText: msgText,
-        hasAttachment: Boolean(i.imageUrl),
-      });
+      const allowReplyEmail = this.notificationRules
+        ? await this.notificationRules.isChannelEnabled('support.replied', 'EMAIL')
+        : true;
+      if (allowReplyEmail) {
+        await this.notifyUserSupportReply({
+          id: msg.id,
+          email: t.sender?.email ?? t.sender?.login,
+          recipientName: t.sender?.name,
+          ticketTitle: t.title,
+          messageText: msgText,
+          hasAttachment: Boolean(i.imageUrl),
+        });
+      }
     }
     return msg;
   }
@@ -1472,7 +1493,10 @@ export class EngagementService implements OnModuleInit {
       }
     }
     const rawRows: any[] = [...rawDeliveries];
-    if (this.db.messageRecipient?.findMany && this.db.message?.findMany) {
+    const allowMessageInApp = this.notificationRules
+      ? await this.notificationRules.isChannelEnabled('message.created', 'IN_APP')
+      : true;
+    if (allowMessageInApp && this.db.messageRecipient?.findMany && this.db.message?.findMany) {
       const msgReceipts = await this.db.messageRecipient.findMany({
         where: { userId: actor.id },
         take: 50,
@@ -1642,6 +1666,7 @@ export class EngagementService implements OnModuleInit {
       'subscription.status_changed': 'Obuna holati o‘zgardi',
       'bank.change_requested': 'Bank rekvizitlarini yangilash so‘rovi',
       'partner.password_reset_requested': 'Hamkor parolni tiklashni so‘radi',
+      'partner.password_reset_resolved': 'Hisobingiz paroli Superadmin tomonidan tiklandi',
       'partner.registration_submitted': 'Yangi sanatoriya hamkor arizasi kelib tushdi',
       'partner.registration_approved': 'Hamkor hisobingiz tasdiqlandi va ochildi',
       'auth.bruteforce_alert': 'Xavfsizlik ogohlantirishi: ko‘p martalik xato parol urinishi',
@@ -1701,6 +1726,7 @@ export class EngagementService implements OnModuleInit {
         details.push({ label: 'Lavozim', value: mem.role === 'RECEPTION' ? 'Resepshn' : mem.role === 'DIRECTOR' ? 'Direktor' : mem.role === 'ACCOUNTANT' ? 'Hisobchi' : mem.role });
       }
       if (p.attempted_login) details.push({ label: 'Login', value: `@${p.attempted_login}` });
+      if (p.user_name) details.push({ label: 'Hisob egasi', value: String(p.user_name) });
       if (p.applicant_name) details.push({ label: 'Mas’ul shaxs', value: String(p.applicant_name) });
       if (p.username) details.push({ label: 'Username', value: `@${p.username}` });
       if (p.email) details.push({ label: 'Email', value: String(p.email) });

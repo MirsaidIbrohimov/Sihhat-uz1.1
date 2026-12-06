@@ -3,12 +3,12 @@
 **O‘zbekiston sanatoriylarini onlayn tanlash, taqqoslash va rasmiy narxlarda bron qilish platformasi** — NestJS/PostgreSQL backend, `sihhat.uz` B2C portali, Superadmin boshqaruv paneli, Hamkorlar (Direktor / Resepsion / Hisobchi) CRM paneli, xodimlar Telegram boti hamda Flutter Android ilovasi (`v0.2.10+13`) + iOS PWA.
 
 - **Kanonik repozitoriya:** [MirsaidIbrohimov/Sihhat-uz1.1](https://github.com/MirsaidIbrohimov/Sihhat-uz1.1)
-- **Oxirgi yangilanish:** **2026-11-29**
+- **Oxirgi yangilanish:** **2026-12-06**
 - **Asosiy manzillar:** [sihhat.uz](https://sihhat.uz) · [Superadmin](https://sihhat.uz/superadmin) · [Hamkorlar paneli](https://sihhat.uz/hamkorlar) · API: `https://sihhat.uz/api`
 - **Git tartibi:** Barcha o‘zgarishlar lokal saqlanadi; GitHubga faqat foydalanuvchining aniq topshirig‘i bilan yuklanadi.
 
 **Mundarija:**
-[Eng so‘nggi yangilanishlar](#eng-songgi-yangilanishlar-2026-11-21--2026-11-29) ·
+[Eng so‘nggi yangilanishlar](#eng-songgi-yangilanishlar-2026-11-21--2026-12-06) ·
 [Joriy holat](#joriy-holat) ·
 [Dizayn galereyalari](#dizayn-galereyalari-va-prototiplar) ·
 [Kod tuzilishi](#kod-tuzilishi) ·
@@ -21,7 +21,12 @@
 
 ---
 
-## Eng so‘nggi yangilanishlar (2026-11-21 — 2026-11-29)
+## Eng so‘nggi yangilanishlar (2026-11-21 — 2026-12-06)
+
+### 2026-12-06 — Superadmin uchun «Xabarlar nazorati» bo‘limi (`NotificationRule`)
+- **Bildirishnoma holatlari va kanallarini boshqarish (`packages/ui/src/notification-rules.tsx`, `portal.tsx`, `apps/api/src/outbox/notification-rules.*`):** Superadmin paneli menyusiga (`Aloqa` → **«Xabarlar nazorati»**, `/superadmin/notification-rules`) faqat Superadmin ko‘ra oladigan alohida boshqaruv bo‘limi qo‘shildi.
+- **5 guruh, 33 ta real xabar holati va 4 kanal nazorati:** Bronlar, To‘lovlar va moliya, Hamkorlar va moderatsiya, Aloqa va yordam xizmati hamda Xavfsizlik/tizim bo‘yicha har bir hodisani alohida yoqish/o‘chirish, har bir kanalni (`Ilova/Panel`, `Mobil Push`, `Telegram`, `Email`) alohida sozlash, bo‘lim bo‘yicha ommaviy yoqish/o‘chirish, qidiruv/filtr va standart holatga qaytarish imkoniyatlari ulandi (`GET/PATCH /superadmin/notification-rules`, `POST /superadmin/notification-rules/bulk`, `POST /superadmin/notification-rules/reset`).
+- **Barcha xizmatlarda real ijro va audit:** `OutboxService`, `TelegramService`, `EngagementService` va `PartnerRegistrationService` har bir xabar yuborishdan oldin `NotificationRule` holatini tekshiradi; har bir o‘zgarish `AuditLog`da saqlanadi (kirish/xavfsizlik OTP kodlari foydalanuvchi kirishini bloklamaslik uchun doimo faol qoladi).
 
 ### 2026-11-29 — `sihhat.uz` orqali Email OTP mijoz kirishi, hisobsiz bron cheklovi va 5 bo‘limli shaxsiy kabinet
 - **«Kirish → Foydalanuvchi» Email OTP autentifikatsiyasi (`packages/ui/src/landing.tsx`, `customer-api.ts`):** `sihhat.uz` yuqori panelidagi **«Kirish»** tugmasi bosilganda asosiy **«Foydalanuvchi»** tanlovi chiqadi; bosilgach email kiritiladi (`POST /auth/customer/otp/request`) va pochtaga yuborilgan 6 xonali kod (`POST /auth/customer/otp/verify`) bilan mijoz hisobi avtomatik yaratiladi (yoki mavjud hisobiga kiriladi).
@@ -87,9 +92,9 @@ Barcha web ilovalar — **`sihhat.uz`**, **`/superadmin`** va **`/hamkorlar`** �
 
 | Qism | Amaldagi imkoniyatlar va holat |
 | --- | --- |
-| **Backend** (`apps/api`) | NestJS 11 + Prisma 7 + PostgreSQL 18 (**22 migratsiya**, inventar `exclusion` cheklovi va **4 ta ledger triggeri**). RBAC va sanatoriya izolyatsiyasi, tasodifiy va takrorlanmas 5 xonali `BR-XXXXX` bron IDlari (`BookingReference`), 6 xonali unikal `#ID` (`User.publicId`), `#ID` va `BR-` tezkor qidiruvi (`GET /auth/quick-lookup`), hamkor mustaqil ro‘yxatdan o‘tishi (`PartnerRegistration`), `AuthEvent` + `Session` qurilma/IP tarixi va backfill, to‘liq Amallar tarixi, markazlashtirilgan yordam va xodimga biriktirish, FCM HTTP v1 push (`DevicePushToken`), `Outbox` (Email + Telegram + In-App + FCM), 5+ xato parol ogohlantirishi, GitHub Releases versiya nazorati va Swagger/OpenAPI (`docs/openapi.json`). |
+| **Backend** (`apps/api`) | NestJS 11 + Prisma 7 + PostgreSQL 18 (**23 migratsiya**, inventar `exclusion` cheklovi va **4 ta ledger triggeri**). RBAC va sanatoriya izolyatsiyasi, tasodifiy va takrorlanmas 5 xonali `BR-XXXXX` bron IDlari (`BookingReference`), 6 xonali unikal `#ID` (`User.publicId`), `#ID` va `BR-` tezkor qidiruvi (`GET /auth/quick-lookup`), hamkor mustaqil ro‘yxatdan o‘tishi (`PartnerRegistration`), `AuthEvent` + `Session` qurilma/IP tarixi va backfill, to‘liq Amallar tarixi, markazlashtirilgan yordam va xodimga biriktirish, FCM HTTP v1 push (`DevicePushToken`), `Outbox` (Email + Telegram + In-App + FCM), Superadmin `NotificationRule` xabar/kanal nazorati, 5+ xato parol ogohlantirishi, GitHub Releases versiya nazorati va Swagger/OpenAPI (`docs/openapi.json`). |
 | **`sihhat.uz` (B2C)** (`packages/ui`) | **T6 Tungi Aurora** (standart) + mos **Y6 kunduzgi** rejim. Kirishgacha ommaviy katalog/vitrinani ko‘rish; **«Kirish → Foydalanuvchi»** Email OTP (6 xonali kod) orqali hisob ochish va kirish; kirilgach mobil ilovaning veb shaklidagi **5 bo‘limli shaxsiy kabinet** (**Bosh sahifa**, **Sanatoriyalar**, **Bronlar**, **AI chat**, **Profil**), haqiqiy onlayn bron (`/customer/quotes`, `/customer/bookings/hold`, TezCheck to‘lov), skanerlanadigan QR-vaucher, bildirishnomalar va jonli Yordam chati. |
-| **Superadmin** (`apps/superadmin-web`, `/superadmin`) | **T6 Tungi Aurora** (standart) + Y6 kunduzgi rejim. `Ctrl+K` tezkor qidiruv (bo‘limlar + `#ID` orqali User/Hamkor profili), Hamkor arizalari (`/partner-registrations`), Sanatoriyalar va Mashhur tick tanlovi, Amallar tarixi (`/audit`) va Kirish/chiqish tarixi (`/auth-events`), markaziy Yordam va jonli chat (xodimga biriktirish bilan), E’lonlar va xabarlar markazi, Ilova foydalanuvchilari va Jamoa boshqaruvi, moliya/reklama/hisobotlar va AI sarf nazorati. |
+| **Superadmin** (`apps/superadmin-web`, `/superadmin`) | **T6 Tungi Aurora** (standart) + Y6 kunduzgi rejim. `Ctrl+K` tezkor qidiruv (bo‘limlar + `#ID` orqali User/Hamkor profili), Hamkor arizalari (`/partner-registrations`), Sanatoriyalar va Mashhur tick tanlovi, Amallar tarixi (`/audit`) va Kirish/chiqish tarixi (`/auth-events`), markaziy Yordam va jonli chat (xodimga biriktirish bilan), E’lonlar va xabarlar markazi, **Xabarlar nazorati (`/notification-rules`)**, Ilova foydalanuvchilari va Jamoa boshqaruvi, moliya/reklama/hisobotlar va AI sarf nazorati. |
 | **Hamkorlar** (`apps/partner-web`, `/hamkorlar`) | **T6 Tungi Aurora** (standart) + Y6 kunduzgi rejim. Direktor, Resepsion va Hisobchi rollari. Kirishda «Yangi hisob ochish» va «Parolni unutdingizmi?», Bandlik kalendari (Shaxmatka), 3 tabli Bronlar va Mijozlar CRM (bronlar, kutish ro‘yxati, kasaba uyushmalari kvotasi), 1-klik E-mehmon anketasi, Superadmin biriktirgan mijoz yordam suhbatlari, Jamoa kirish tarixi, 9 bo‘limli Hamkor shartlari va [Hisobchi paneli](docs/HISOBCHI_PANEL.md). |
 | **Android & iOS PWA** (`apps/mobile`) | Flutter Android **`0.2.10+13`**: Email OTP / telefon tasdiqlash, markaziy Yordam bo‘limi, FCM fon/ekran-o‘chiq push bildirishnomalari, «Qaysi dardga davo?» filtrlari, joylashish turi, kunlik tartib, kunduzgi/tungi rejim, internetsiz katalog/bron/QR kesh, 4 tabli Shartlar va nizomlar, avtomatik yangilanish xabarnomasi hamda iOS Safari PWA. |
 | **Telegram Bot** | [@sihhat_admins_bot](https://t.me/sihhat_admins_bot): sayt orqali tasdiqlangan hisob, yangi hamkor arizasi / biriktirilgan murojaat / parol tiklash / 5+ xato urinish / to‘lov va moderatsiya ogohlantirishlari, bron/qidiruv/check-in-out va hisobotlar ([yo‘riqnoma](docs/TELEGRAM_BOT.md)). |

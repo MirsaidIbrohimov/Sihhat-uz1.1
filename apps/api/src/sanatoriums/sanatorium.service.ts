@@ -427,6 +427,7 @@ export class SanatoriumService implements OnModuleInit {
 
       await tx.telegramAccount?.updateMany?.({ where: { sanatoriumId: id }, data: { sanatoriumId: null } });
       await tx.partnerRegistration?.updateMany?.({ where: { createdSanatoriumId: id }, data: { createdSanatoriumId: null } });
+      await tx.passwordResetRequest?.updateMany?.({ where: { sanatoriumId: id }, data: { sanatoriumId: null } });
 
       const campaigns = await tx.adCampaign?.findMany?.({ where: { sanatoriumId: id }, select: { id: true } }) ?? [];
       if (campaigns.length) {

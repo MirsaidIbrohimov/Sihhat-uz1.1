@@ -4,6 +4,7 @@ import { CONFIG, type Config } from '../common/config';
 import { AUTO_SUPERADMIN_TOPICS, isAdminEmailTopic } from '../common/admin-alerts';
 import { EmailService } from '../auth/email';
 import { FcmService, isUrgentPushTopic, resolveNotificationRoute, type PushNotificationInput } from './fcm.service';
+import { NotificationRulesService } from './notification-rules.service';
 
 const TOPIC_DEFAULT_TITLES: Record<string, string> = {
   'payment.succeeded': 'To‘lov tasdiqlandi',
@@ -30,6 +31,7 @@ const TOPIC_DEFAULT_TITLES: Record<string, string> = {
   'subscription.status_changed': 'Obuna holati o‘zgardi',
   'bank.change_requested': 'Bank rekvizitlari so‘rovi',
   'partner.password_reset_requested': 'Parolni tiklash so‘rovi',
+  'partner.password_reset_resolved': 'Hisobingiz paroli tiklandi',
   'partner.registration_submitted': 'Yangi sanatoriya hamkor arizasi',
   'partner.registration_approved': 'Hamkor hisobingiz tasdiqlandi',
   'auth.bruteforce_alert': 'Xavfsizlik ogohlantirishi',
@@ -66,6 +68,7 @@ export class OutboxService implements OnModuleInit {
     @Inject(CONFIG) readonly config: Config,
     @Optional() @Inject(EmailService) readonly email?: EmailService,
     @Optional() @Inject(FcmService) readonly fcm?: FcmService,
+    @Optional() @Inject(NotificationRulesService) readonly notificationRules?: NotificationRulesService,
   ) {}
 
   async onModuleInit() {
@@ -157,6 +160,20 @@ export class OutboxService implements OnModuleInit {
         await lock(tx, `outbox:${id}`);
         const event = await tx.outboxEvent.findUniqueOrThrow({ where: { id } });
         if (event.processedAt) return;
+        const rule = this.notificationRules
+          ? await this.notificationRules.getEffectiveRule(event.topic, tx)
+          : {
+              topic: event.topic,
+              enabled: true,
+              inAppEnabled: true,
+              pushEnabled: true,
+              telegramEnabled: true,
+              emailEnabled: true,
+            };
+        if (!rule.enabled) {
+          await tx.outboxEvent.update({ where: { id }, data: { processedAt: new Date(), leaseUntil: null, lastError: null } });
+          return;
+        }
         const payload = (event.payload ?? {}) as Record<string, any>;
         let ids: string[] = Array.isArray(payload.recipient_ids) ? [...payload.recipient_ids] : [];
         if (!ids.length && AUTO_SUPERADMIN_TOPICS.has(event.topic)) {
@@ -190,14 +207,18 @@ export class OutboxService implements OnModuleInit {
         for (const userId of uniqueRecipientIds) {
           const exists = await tx.user.findUnique({ where: { id: userId } });
           if (!exists) continue;
-          await tx.notificationDelivery.upsert({
-            where: { eventId_userId_channel: { eventId: event.id, userId, channel: 'IN_APP' } },
-            create: { eventId: event.id, userId, channel: 'IN_APP', payload: { topic: event.topic, ...payload }, status: 'SENT', sentAt: new Date() },
-            update: {},
-          });
+          if (rule.inAppEnabled) {
+            await tx.notificationDelivery.upsert({
+              where: { eventId_userId_channel: { eventId: event.id, userId, channel: 'IN_APP' } },
+              create: { eventId: event.id, userId, channel: 'IN_APP', payload: { topic: event.topic, ...payload }, status: 'SENT', sentAt: new Date() },
+              update: {},
+            });
+          }
           const shouldQueuePush =
-            (fcmActive && exists.status === 'ACTIVE' && Boolean(usersWithPushTokens?.has(userId))) ||
-            (httpPushActive && exists.kind === 'CUSTOMER');
+            rule.pushEnabled && (
+              (fcmActive && exists.status === 'ACTIVE' && Boolean(usersWithPushTokens?.has(userId))) ||
+              (httpPushActive && exists.kind === 'CUSTOMER')
+            );
           if (shouldQueuePush) {
             pushPayloadCache ??= await this.buildPushPayload(tx, event.topic, payload);
             await tx.notificationDelivery.upsert({
@@ -206,7 +227,7 @@ export class OutboxService implements OnModuleInit {
               update: {},
             });
           }
-          if (this.config.TELEGRAM_MODE !== 'disabled' && ['STAFF', 'SUPERADMIN'].includes(exists.kind) && exists.status === 'ACTIVE' && await tx.telegramAccount.findUnique({ where: { userId } })) {
+          if (rule.telegramEnabled && this.config.TELEGRAM_MODE !== 'disabled' && ['STAFF', 'SUPERADMIN'].includes(exists.kind) && exists.status === 'ACTIVE' && await tx.telegramAccount.findUnique({ where: { userId } })) {
             await tx.notificationDelivery.upsert({
               where: { eventId_userId_channel: { eventId: event.id, userId, channel: 'TELEGRAM' } },
               create: { eventId: event.id, userId, channel: 'TELEGRAM', payload: { topic: event.topic, ...payload } },
@@ -214,7 +235,7 @@ export class OutboxService implements OnModuleInit {
             });
           }
           const recipientEmail = exists.email ?? (exists.login?.includes('@') ? exists.login : null);
-          if (this.email && exists.kind === 'SUPERADMIN' && exists.status === 'ACTIVE' && recipientEmail && isAdminEmailTopic(event.topic)) {
+          if (rule.emailEnabled && this.email && exists.kind === 'SUPERADMIN' && exists.status === 'ACTIVE' && recipientEmail && isAdminEmailTopic(event.topic)) {
             await tx.notificationDelivery.upsert({
               where: { eventId_userId_channel: { eventId: event.id, userId, channel: 'EMAIL' } },
               create: {
@@ -247,6 +268,11 @@ export class OutboxService implements OnModuleInit {
     const rows = await this.db.notificationDelivery.findMany({ where: { channel: 'PUSH', status: 'PENDING' }, take: limit });
     for (const row of rows) {
       try {
+        const topic = String(((row.payload ?? {}) as Record<string, any>).topic || '');
+        if (topic && this.notificationRules && !(await this.notificationRules.isChannelEnabled(topic, 'PUSH'))) {
+          await this.db.notificationDelivery.update({ where: { id: row.id }, data: { status: 'CANCELLED', leaseUntil: null, lastError: 'DISABLED_BY_SUPERADMIN' } });
+          continue;
+        }
         const res = await fetch(this.config.PUSH_HTTP_URL, {
           method: 'POST',
           signal: AbortSignal.timeout(8000),
@@ -277,6 +303,16 @@ export class OutboxService implements OnModuleInit {
           : null;
       });
       if (!row) break;
+
+      const rowPayload = (row.payload ?? {}) as Record<string, any>;
+      const rowTopic = String(rowPayload.topic || '');
+      if (rowTopic && this.notificationRules && !(await this.notificationRules.isChannelEnabled(rowTopic, 'PUSH'))) {
+        await this.db.notificationDelivery.update({
+          where: { id: row.id },
+          data: { status: 'CANCELLED', leaseUntil: null, lastError: 'DISABLED_BY_SUPERADMIN' },
+        });
+        continue;
+      }
 
       const tokens = await this.db.devicePushToken.findMany({
         where: { userId: row.userId, active: true },
@@ -377,6 +413,14 @@ export class OutboxService implements OnModuleInit {
       });
       if (!row) break;
       const payload = (row.payload ?? {}) as Record<string, any>;
+      const emailTopic = String(payload.topic || '');
+      if (emailTopic && this.notificationRules && !(await this.notificationRules.isChannelEnabled(emailTopic, 'EMAIL'))) {
+        await this.db.notificationDelivery.update({
+          where: { id: row.id },
+          data: { status: 'CANCELLED', leaseUntil: null, lastError: 'DISABLED_BY_SUPERADMIN' },
+        });
+        continue;
+      }
       try {
         const targetUser = await this.db.user.findUnique({ where: { id: row.userId }, select: { email: true, login: true, name: true, status: true, kind: true } });
         const emailAddr = targetUser && targetUser.status === 'ACTIVE' && targetUser.kind === 'SUPERADMIN'

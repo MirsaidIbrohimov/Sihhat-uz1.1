@@ -29,10 +29,15 @@ for (const app of ['superadmin-web', 'partner-web']) {
   await exportLogo(`apps/${app}/public/favicon.png`, 64);
   await exportLogo(`apps/${app}/public/apple-touch-icon.png`, 180);
 }
-const resources = 'apps/mobile/android/app/src/main/res';
-for (const [density, size] of Object.entries({mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192})) {
-  await exportLogo(`${resources}/mipmap-${density}/ic_launcher.png`, size);
-  await exportLogo(`${resources}/drawable-${density}/sihhat_logo.png`, size * 3);
-  await exportSplash(`${resources}/drawable-${density}/sihhat_splash.png`, size / 48);
+const resourceDirs = [
+  'apps/mobile/android/app/src/main/res',
+  'apps/partner-android/app/src/main/res',
+];
+for (const resources of resourceDirs) {
+  for (const [density, size] of Object.entries({mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192})) {
+    await exportLogo(`${resources}/mipmap-${density}/ic_launcher.png`, size);
+    await exportLogo(`${resources}/drawable-${density}/sihhat_logo.png`, size * 3);
+    await exportSplash(`${resources}/drawable-${density}/sihhat_splash.png`, size / 48);
+  }
 }
 console.log('Sihhat uz: web, Flutter va Android logo fayllari tayyorlandi.');

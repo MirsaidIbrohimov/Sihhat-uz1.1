@@ -17,6 +17,8 @@ import { StaffController } from './auth/staff.controller';
 import { StaffService } from './auth/staff.service';
 import { PartnerRegistrationService } from './auth/partner-registration.service';
 import { PartnerRegistrationController } from './auth/partner-registration.controller';
+import { PasswordResetService } from './auth/password-reset.service';
+import { PasswordResetController } from './auth/password-reset.controller';
 import { AuthGuard, Public } from './auth/guard';
 import { Sms } from './auth/sms';
 import { EmailService } from './auth/email';
@@ -51,6 +53,8 @@ import { AiService } from './ai/ai.service';
 import { AiUsageService } from './ai/usage.service';
 import { OutboxService } from './outbox/outbox.service';
 import { FcmService } from './outbox/fcm.service';
+import { NotificationRulesService } from './outbox/notification-rules.service';
+import { NotificationRulesController } from './outbox/notification-rules.controller';
 import { enrichOpenApi } from './common/openapi';
 import { TelegramClient } from './telegram/client';
 import { TelegramLinkService } from './telegram/link.service';
@@ -58,9 +62,9 @@ import { TelegramViews } from './telegram/views';
 import { TelegramService } from './telegram/telegram.service';
 import { TelegramController } from './telegram/telegram.controller';
 
-@Global() @Module({ providers: [{ provide: CONFIG, useFactory: () => loadConfig() }, Db], exports: [CONFIG, Db] })
+@Global() @Module({ providers: [{ provide: CONFIG, useFactory: () => loadConfig() }, Db, NotificationRulesService], exports: [CONFIG, Db, NotificationRulesService] })
 export class CoreModule {}
-@Global() @Module({ providers: [AuthService, StaffService, PartnerRegistrationService, Sms, EmailService], controllers: [AuthController, StaffController, PartnerRegistrationController], exports: [AuthService, StaffService, PartnerRegistrationService, Sms, EmailService] })
+@Global() @Module({ providers: [AuthService, StaffService, PartnerRegistrationService, PasswordResetService, Sms, EmailService], controllers: [AuthController, StaffController, PartnerRegistrationController, PasswordResetController], exports: [AuthService, StaffService, PartnerRegistrationService, PasswordResetService, Sms, EmailService] })
 export class AuthModule {}
 @Module({ providers: [SanatoriumService,MerchantSetupService], controllers: [SanatoriumController], exports: [SanatoriumService] })
 export class SanatoriumModule {}
@@ -68,7 +72,7 @@ export class SanatoriumModule {}
 export class BookingModule {}
 @Global() @Module({providers:[PaymentService,FinanceService,TezcheckClient,TezcheckService,AiUsageService],controllers:[PaymentController,FinanceController],exports:[PaymentService,FinanceService,TezcheckService,AiUsageService]})
 export class FinanceModule {}
-@Global() @Module({providers:[BillingService,EngagementService,CatalogService,HomeService,AppVersionService,ReportsService,AiService,FcmService,OutboxService,TelegramClient,TelegramLinkService,TelegramViews,TelegramService],controllers:[BillingController,EngagementController,CatalogController,HomeController,AppVersionController,ReportsController,TelegramController],exports:[BillingService,EngagementService,CatalogService,AppVersionService,ReportsService,AiService,FcmService,OutboxService,TelegramClient,TelegramLinkService,TelegramService]})
+@Global() @Module({providers:[BillingService,EngagementService,CatalogService,HomeService,AppVersionService,ReportsService,AiService,FcmService,OutboxService,TelegramClient,TelegramLinkService,TelegramViews,TelegramService],controllers:[BillingController,EngagementController,CatalogController,HomeController,AppVersionController,ReportsController,TelegramController,NotificationRulesController],exports:[BillingService,EngagementService,CatalogService,AppVersionService,ReportsService,AiService,FcmService,OutboxService,TelegramClient,TelegramLinkService,TelegramService]})
 export class OperationsModule {}
 @Controller('health') @Public()
 class HealthController {
